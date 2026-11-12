@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { api, saveSession } from "../api.js";
+import { api, clearSession, saveSession } from "../api.js";
 
 export default function Login() {
   const [email, setEmail] = useState("");
@@ -24,7 +24,20 @@ export default function Login() {
       } else if (data.user.tenantSlug) {
         navigate(`/t/${data.user.tenantSlug}`);
       } else {
-        navigate("/admin");
+        // A shop owner or cashier must never land on the admin page.
+        // If the login reply has no shop link, look the shop up, and
+        // if that fails, send them back to login with a clear message.
+        try {
+          const me = await api("/tenants/me");
+          if (me && me.slug) {
+            navigate(`/t/${me.slug}`);
+          } else {
+            throw new Error("Shop not found");
+          }
+        } catch (lookupErr) {
+          clearSession();
+          setError("Your shop could not be found. Please contact support.");
+        }
       }
     } catch (err) {
       setError(err.message);

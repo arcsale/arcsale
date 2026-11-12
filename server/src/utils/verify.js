@@ -343,6 +343,10 @@ async function main() {
     });
     const ownerToken = ownerLogin.body.token;
     check("tenant owner login works", ownerLogin.status === 200 && Boolean(ownerToken));
+    check(
+      "owner login returns own shop link",
+      ownerLogin.status === 200 && ownerLogin.body.user && ownerLogin.body.user.tenantSlug === "city-pharmacy"
+    );
 
     const otherTenant = list.body.tenants.find((t) => t.slug === "burger-bites");
     const forged = await call(`/api/auth/me?tenantId=${otherTenant._id}`, {
@@ -358,6 +362,13 @@ async function main() {
 
     const ownerList = await call("/api/tenants", { headers: { Authorization: `Bearer ${ownerToken}` } });
     check("owner cannot list all tenants", ownerList.status === 403);
+
+    const tenantMe = await call("/api/tenants/me", { headers: { Authorization: `Bearer ${ownerToken}` } });
+    check(
+      "owner shop lookup returns own shop link",
+      tenantMe.status === 200 && tenantMe.body.slug === "city-pharmacy",
+      `slug=${tenantMe.body.slug || "none"}`
+    );
 
     // Admin status and summary checks.
     const summary = await call("/api/tenants/summary", { headers: { Authorization: `Bearer ${adminToken}` } });

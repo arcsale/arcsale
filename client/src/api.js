@@ -32,7 +32,12 @@ export async function api(path, options = {}) {
   const res = await fetch(`${API_URL}${path}`, { ...options, headers });
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(body.message || "Request failed");
+    // Keep the HTTP status on the error so pages can tell an expired
+    // login or a wrong role (401, 403) apart from a plain failure and
+    // redirect instead of showing a half empty page.
+    const err = new Error(body.message || "Request failed");
+    err.status = res.status;
+    throw err;
   }
   return body;
 }

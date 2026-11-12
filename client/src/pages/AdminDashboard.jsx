@@ -48,6 +48,7 @@ export default function AdminDashboard() {
   const [registerOpen, setRegisterOpen] = useState(false);
   const [registerSuccess, setRegisterSuccess] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [authorized, setAuthorized] = useState(false);
   const [confirmId, setConfirmId] = useState(null);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
@@ -67,11 +68,35 @@ export default function AdminDashboard() {
   const navigate = useNavigate();
   const user = getUser();
 
+  // A login that expired or a role that may not see this page must never
+  // leave the admin dashboard half rendered with zero stats and an
+  // error banner. A shop owner or cashier goes to their own shop,
+  // anyone without a usable login goes to the login page.
+  async function redirectOnAuthError(err) {
+    if (!err || (err.status !== 401 && err.status !== 403)) return false;
+    const current = getUser();
+    if (current && current.role !== "superadmin") {
+      try {
+        const data = await api("/tenants/me");
+        if (data && data.slug) {
+          navigate(`/t/${data.slug}`, { replace: true });
+          return true;
+        }
+      } catch (lookupErr) {
+        // Fall through to the login page below.
+      }
+    }
+    clearSession();
+    navigate("/login", { replace: true });
+    return true;
+  }
+
   async function loadTenants() {
     try {
       const data = await api("/tenants");
       setTenants(data.tenants);
     } catch (err) {
+      if (await redirectOnAuthError(err)) return;
       setError(err.message);
     }
   }
@@ -81,6 +106,7 @@ export default function AdminDashboard() {
       const data = await api("/tenants/summary");
       setSummary(data);
     } catch (err) {
+      if (await redirectOnAuthError(err)) return;
       setSummary(null);
     }
   }
@@ -94,13 +120,49 @@ export default function AdminDashboard() {
       const data = await api(`/branches?tenantId=${tenantId}`);
       setBranches(data.branches);
     } catch (err) {
+      if (await redirectOnAuthError(err)) return;
       setError(err.message);
     }
   }
 
+  // The admin dashboard is for the super admin only. A shop owner or
+  // cashier who opens /admin goes straight to their own shop, and
+  // nobody sees the dashboard until that check has passed, so the page
+  // never flashes zero stats or an access banner.
   useEffect(() => {
-    loadTenants();
-    loadSummary();
+    let cancelled = false;
+    async function guard() {
+      const current = getUser();
+      if (!current) {
+        navigate("/login", { replace: true });
+        return;
+      }
+      if (current.role === "superadmin") {
+        if (!cancelled) {
+          setAuthorized(true);
+          loadTenants();
+          loadSummary();
+        }
+        return;
+      }
+      try {
+        const data = await api("/tenants/me");
+        if (!cancelled && data && data.slug) {
+          navigate(`/t/${data.slug}`, { replace: true });
+          return;
+        }
+      } catch (err) {
+        // Fall through to the login page below.
+      }
+      if (!cancelled) {
+        clearSession();
+        navigate("/login", { replace: true });
+      }
+    }
+    guard();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   useEffect(() => {
@@ -156,6 +218,7 @@ export default function AdminDashboard() {
       loadSummary();
     } catch (err) {
       setTenants(previous);
+      if (await redirectOnAuthError(err)) return;
       setError(err.message);
     }
   }
@@ -184,6 +247,7 @@ export default function AdminDashboard() {
       loadTenants();
       loadSummary();
     } catch (err) {
+      if (await redirectOnAuthError(err)) return;
       setError(err.message);
     } finally {
       setLoading(false);
@@ -203,6 +267,7 @@ export default function AdminDashboard() {
       setBranchForm({ address: "", city: "", invoicePrefix: "", name: "", phone: "" });
       loadBranches(selectedTenantId);
     } catch (err) {
+      if (await redirectOnAuthError(err)) return;
       setError(err.message);
     }
   }
@@ -223,6 +288,10 @@ export default function AdminDashboard() {
 
   const previewSlug = slugFromName(form.name);
   const previewLink = previewSlug ? absoluteShopLink(`/t/${previewSlug}`) : absoluteShopLink("/t/your-shop");
+
+  // Until the role check above has passed, render nothing. This keeps a
+  // shop owner from ever seeing admin stats, even for a single frame.
+  if (!authorized) return null;
 
   return (
     <div className="min-h-screen bg-cream">
