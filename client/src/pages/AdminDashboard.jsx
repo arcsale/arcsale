@@ -19,6 +19,16 @@ function slugFromName(name) {
     .replace(/^-+|-+$/g, "");
 }
 
+// Shop links must always be full URLs. A bare path such as /t/al-imran
+// pasted into a new tab has no domain attached, so the browser fails
+// with a DNS error. The origin comes from the page itself, so the same
+// code gives the live Railway URL in production and localhost in dev.
+function absoluteShopLink(link) {
+  if (!link) return "";
+  if (/^https?:\/\//i.test(link)) return link;
+  return `${window.location.origin}${link.startsWith("/") ? link : `/${link}`}`;
+}
+
 function StatCard({ label, value }) {
   return (
     <div className="rounded-xl border border-stone-200 bg-white p-5 shadow-sm">
@@ -198,7 +208,7 @@ export default function AdminDashboard() {
   }
 
   function copyLink(link) {
-    const full = `${window.location.origin}${link}`;
+    const full = absoluteShopLink(link);
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(full).then(() => setMessage("Shop link copied")).catch(() => setMessage(`Shop link: ${full}`));
     } else {
@@ -212,7 +222,7 @@ export default function AdminDashboard() {
   }
 
   const previewSlug = slugFromName(form.name);
-  const previewLink = previewSlug ? `/t/${previewSlug}` : "/t/your-shop";
+  const previewLink = previewSlug ? absoluteShopLink(`/t/${previewSlug}`) : absoluteShopLink("/t/your-shop");
 
   return (
     <div className="min-h-screen bg-cream">
@@ -295,7 +305,7 @@ export default function AdminDashboard() {
                       </div>
                       <a
                         className="rounded-md bg-teal px-4 py-2 font-bold text-white"
-                        href={`/t/${h.slug}`}
+                        href={absoluteShopLink(`/t/${h.slug}`)}
                         rel="noreferrer"
                         target="_blank"
                       >
@@ -443,9 +453,9 @@ export default function AdminDashboard() {
                         <span className="rounded-md bg-cream px-2 py-0.5 font-bold text-teal ring-1 ring-stone-200">{typeLabel(t.businessType)}</span>
                         {t.phone ? ` | ${t.phone}` : ""}
                       </p>
-                      <p className="mt-2 break-all text-sm text-stone-600">Shop link: /t/{t.slug}</p>
+                      <p className="mt-2 break-all text-sm text-stone-600">Shop link: {absoluteShopLink(`/t/${t.slug}`)}</p>
                       <div className="mt-4 flex flex-wrap gap-2">
-                        <a className="rounded-md bg-teal px-4 py-2 font-bold text-white" href={`/t/${t.slug}`} rel="noreferrer" target="_blank">
+                        <a className="rounded-md bg-teal px-4 py-2 font-bold text-white" href={absoluteShopLink(`/t/${t.slug}`)} rel="noreferrer" target="_blank">
                           Open POS
                         </a>
                         <button className="rounded-md bg-cream px-4 py-2 font-bold text-teal ring-1 ring-stone-300" onClick={() => copyLink(`/t/${t.slug}`)} type="button">
@@ -487,9 +497,9 @@ export default function AdminDashboard() {
               <div className="text-center">
                 <p className="text-3xl font-bold text-leaf">Shop registered</p>
                 <p className="mt-2 text-stone-600">{registerSuccess.name} is active and ready to bill. Its personal POS link is:</p>
-                <p className="mt-3 break-all rounded-md bg-cream px-4 py-3 font-bold text-teal ring-1 ring-stone-200">{registerSuccess.link}</p>
+                <p className="mt-3 break-all rounded-md bg-cream px-4 py-3 font-bold text-teal ring-1 ring-stone-200">{absoluteShopLink(registerSuccess.link)}</p>
                 <div className="mt-5 flex flex-wrap justify-center gap-2">
-                  <a className="rounded-md bg-teal px-5 py-2 font-bold text-white" href={registerSuccess.link} rel="noreferrer" target="_blank">
+                  <a className="rounded-md bg-teal px-5 py-2 font-bold text-white" href={absoluteShopLink(registerSuccess.link)} rel="noreferrer" target="_blank">
                     Open POS
                   </a>
                   <button className="rounded-md bg-cream px-4 py-2 font-bold text-teal ring-1 ring-stone-300" onClick={() => copyLink(registerSuccess.link)} type="button">

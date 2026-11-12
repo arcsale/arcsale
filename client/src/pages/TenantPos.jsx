@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { api, clearSession, getToken, getUser } from "../api.js";
+import { api, clearSession, getToken } from "../api.js";
 import BranchesTab from "../components/BranchesTab.jsx";
 import KitchenTab from "../components/KitchenTab.jsx";
 import Receipt from "../components/Receipt.jsx";
@@ -55,7 +55,6 @@ export default function TenantPos() {
   const videoRef = useRef(null);
   const streamRef = useRef(null);
   const scanInputRef = useRef(null);
-  const user = getUser();
   const isOwner = me && me.user && me.user.role === "owner";
   const loggedIn = Boolean(getToken());
 
@@ -448,19 +447,6 @@ export default function TenantPos() {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {user && user.role === "superadmin" ? (
-              <span className="flex gap-2">
-                <Link className="rounded-md bg-cream px-3 py-2 font-bold text-teal ring-1 ring-stone-300" to="/admin">
-                  Admin Home
-                </Link>
-                <Link className="rounded-md bg-cream px-3 py-2 font-bold text-teal ring-1 ring-stone-300" to="/admin?view=shops">
-                  All Shops
-                </Link>
-              </span>
-            ) : null}
-            <span className="rounded-md bg-cream px-3 py-2 text-sm font-bold text-ink ring-1 ring-stone-300">
-              {user ? user.name : "Cashier"}
-            </span>
             <button className="rounded-md bg-white px-4 py-2 font-bold text-ink ring-1 ring-stone-300" onClick={handleLogout} type="button">
               Logout
             </button>

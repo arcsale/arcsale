@@ -82,6 +82,40 @@ async function main() {
     const list = await call("/api/tenants", { headers: { Authorization: `Bearer ${adminToken}` } });
     check("tenant list shows 5 tenants", list.status === 200 && list.body.tenants.length === 5, `count=${list.body.tenants ? list.body.tenants.length : 0}`);
 
+    // Regression check for the live bug where a shop link was shown and
+    // copied as a bare path (/t/al-imran), which fails with a DNS error
+    // when pasted into a new tab. Every displayed shop link must be a
+    // full URL built from the page origin.
+    const fs = require("fs");
+    const path = require("path");
+    const adminSource = fs.readFileSync(
+      path.join(__dirname, "..", "..", "..", "client", "src", "pages", "AdminDashboard.jsx"),
+      "utf8"
+    );
+    check(
+      "admin dashboard shows absolute shop links",
+      adminSource.includes("absoluteShopLink") &&
+        !adminSource.includes("Shop link: /t/") &&
+        !adminSource.includes("{registerSuccess.link}</p>") &&
+        !adminSource.includes("previewSlug ? `/t/"),
+      "displayed and copied links must carry the site origin"
+    );
+
+    // A shop personal link must open only that shop POS, for every role
+    // including super admin, so the POS header must carry no admin
+    // navigation at all. Admin pages stay reachable from /admin only.
+    const posSource = fs.readFileSync(
+      path.join(__dirname, "..", "..", "..", "client", "src", "pages", "TenantPos.jsx"),
+      "utf8"
+    );
+    check(
+      "shop POS header has no admin navigation",
+      !posSource.includes('to="/admin') &&
+        !posSource.includes("Admin Home") &&
+        !posSource.includes("All Shops"),
+      "Admin Home and All Shops must never appear on /t/:slug"
+    );
+
     const publicTenant = await call("/api/tenants/city-pharmacy");
     check(
       "public tenant lookup returns name and type only",
