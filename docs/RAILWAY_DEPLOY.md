@@ -57,7 +57,7 @@ Run it once with the Railway CLI, from the repo root on your machine:
 ```
 railway login
 railway link
-railway run npm --prefix server run seed
+SEED_ON_BOOT=true (the server seeds an empty database on first start)
 ```
 
 The CLI command runs inside the Railway environment, so it uses the

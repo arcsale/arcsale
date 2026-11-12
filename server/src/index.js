@@ -17,6 +17,7 @@ const saleRoutes = require("./routes/sales");
 const serviceRoutes = require("./routes/services");
 const tenantRoutes = require("./routes/tenants");
 const wastageRoutes = require("./routes/wastage");
+const { seed } = require("./utils/seed");
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -104,9 +105,20 @@ if (require.main === module) {
   app.listen(PORT, "0.0.0.0", () => {
     console.log(`ArcSale server running on port ${PORT}`);
   });
-  connectDb(process.env.MONGO_URI).then(() => {
+  connectDb(process.env.MONGO_URI).then(async () => {
     if (!dbConnected) {
       console.log("Server is running without a database connection. Check MONGO_URI and start MongoDB, then restart the server.");
+      return;
+    }
+    // On hosted deploys there is no terminal to run the seed command in,
+    // so SEED_ON_BOOT=true fills an empty database on first start.
+    // The seed only creates what is missing, so re-runs are safe.
+    if (process.env.SEED_ON_BOOT === "true") {
+      try {
+        await seed();
+      } catch (error) {
+        console.error("Startup seed failed:", error.message);
+      }
     }
   });
 }
