@@ -1,0 +1,12 @@
+# Keep local build output, dependencies, secrets and git history
+# out of the Railway image. The Dockerfile installs fresh
+# dependencies and builds the frontend itself.
+node_modules
+**/node_modules
+client/dist
+server/dist
+dist
+.env
+.git
+*.log
+.DS_Store

@@ -1,0 +1,17 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html,
+body {
+  background-color: #faf7f0;
+  color: #2e2a24;
+  font-family: "Book Antiqua", "Palatino Linotype", Palatino, Georgia, serif;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: "Book Antiqua", "Palatino Linotype", Palatino, Georgia, serif;
+}
