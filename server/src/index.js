@@ -17,6 +17,7 @@ const saleRoutes = require("./routes/sales");
 const serviceRoutes = require("./routes/services");
 const tenantRoutes = require("./routes/tenants");
 const wastageRoutes = require("./routes/wastage");
+const { cleanupDemoData } = require("./utils/cleanupDemo");
 const { seed } = require("./utils/seed");
 
 const app = express();
@@ -118,6 +119,17 @@ if (require.main === module) {
         await seed();
       } catch (error) {
         console.error("Startup seed failed:", error.message);
+      }
+      // One-time cleanup of the demo shops and starter catalog, for
+      // databases seeded before demo data was removed from the project.
+      // Set REMOVE_DEMO_DATA=true for one deploy, then turn it off
+      // again once the live data is clean.
+      if (process.env.REMOVE_DEMO_DATA === "true") {
+        try {
+          await cleanupDemoData();
+        } catch (error) {
+          console.error("Demo cleanup failed:", error.message);
+        }
       }
     }
   });

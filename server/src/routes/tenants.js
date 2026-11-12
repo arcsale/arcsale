@@ -1,7 +1,6 @@
 const express = require("express");
 const { requireAuth, requireRole } = require("../middleware/auth");
 const { enforceTenant } = require("../middleware/tenant");
-const { applyTemplate } = require("../utils/templates");
 const { derivePrefix } = require("../utils/invoice");
 const Tenant = require("../models/Tenant");
 const User = require("../models/User");
@@ -102,9 +101,11 @@ router.post("/", requireAuth, requireRole(["superadmin"]), async (req, res) => {
       tenantId: tenant._id,
     });
 
-    // Load the starter catalog for this business type, for example
-    // medicine categories for a pharmacy or services for a salon.
-    const template = await applyTemplate(tenant);
+    // A new shop starts empty. No starter products or services are
+    // loaded, so the owner adds only their own items. The demo shops
+    // keep their items because they come from the seed script, not
+    // from registration.
+    const template = { products: 0, services: 0 };
 
     return res.status(201).json({
       link: `/t/${tenant.slug}`,

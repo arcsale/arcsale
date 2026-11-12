@@ -1,4 +1,176 @@
 const { MongoMemoryServer } = require("mongodb-memory-server");
+const Branch = require("../models/Branch");
+const Product = require("../models/Product");
+const Sale = require("../models/Sale");
+const Service = require("../models/Service");
+const Tenant = require("../models/Tenant");
+const User = require("../models/User");
+
+// Test fixtures only. The production seed creates just the super admin.
+// These shops mirror the old demo catalog so the API checks below have
+// real products, variants, services and branches to work with. They
+// exist only inside the in-memory test database.
+async function createFixtures() {
+  const shops = [
+    {
+      address: "Main Bazaar",
+      businessType: "pharmacy",
+      invoicePrefix: "CITY",
+      name: "City Pharmacy",
+      ownerEmail: "owner@citypharmacy.local",
+      ownerName: "City Pharmacy Owner",
+      phone: "03000000001",
+      slug: "city-pharmacy",
+      taxRate: 0,
+      branches: [
+        { address: "Main Boulevard, Gulberg", city: "Lahore", invoicePrefix: "LHR", name: "Lahore Main", phone: "03000000011" },
+        { address: "Shahrah-e-Faisal", city: "Karachi", invoicePrefix: "KHI", name: "Karachi Branch", phone: "03000000012" },
+      ],
+      products: [
+        { barcode: "8961000010101", batchNo: "BATCH-101", category: "Medicine", expiryDate: new Date("2027-06-30"), name: "Paracetamol 500mg Strip of 10", price: 45, stock: 120 },
+        { barcode: "8961000010102", batchNo: "BATCH-102", category: "Medicine", expiryDate: new Date("2027-03-31"), name: "Amoxicillin 250mg Capsules", price: 120, stock: 60 },
+        { barcode: "8961000010103", batchNo: "BATCH-103", category: "Medicine", expiryDate: new Date("2026-12-31"), name: "Ibuprofen 400mg Tablets", price: 60, stock: 80 },
+        { barcode: "8961000010104", batchNo: "BATCH-104", category: "Medicine", expiryDate: new Date("2027-09-30"), name: "Cetirizine 10mg Tablets", price: 80, stock: 90 },
+        { barcode: "8961000010105", batchNo: "BATCH-105", category: "Medicine", expiryDate: new Date("2027-01-31"), name: "Vitamin C 1000mg Tablets", price: 350, stock: 40 },
+        { barcode: "8961000010106", batchNo: "BATCH-106", category: "Equipment", expiryDate: null, name: "Digital Thermometer", price: 850, stock: 12 },
+        { barcode: "8961000010107", batchNo: "BATCH-107", category: "First Aid", expiryDate: null, name: "Bandage Roll", price: 40, stock: 150 },
+        { barcode: "8961000010108", batchNo: "BATCH-108", category: "Medicine", expiryDate: new Date("2026-11-30"), name: "ORS Sachet", price: 30, stock: 200 },
+        { barcode: "8961000010109", batchNo: "BATCH-109", category: "Medicine", expiryDate: new Date("2027-05-31"), name: "Cough Syrup 120ml", price: 180, stock: 35 },
+        { barcode: "8961000010110", batchNo: "BATCH-110", category: "Care", expiryDate: new Date("2027-08-31"), name: "Hand Sanitizer 100ml", price: 150, stock: 55 },
+      ],
+    },
+    {
+      address: "Food Street",
+      businessType: "fastfood",
+      invoicePrefix: "BB",
+      name: "Burger Bites",
+      ownerEmail: "owner@burgerbites.local",
+      ownerName: "Burger Bites Owner",
+      phone: "03000000002",
+      slug: "burger-bites",
+      taxRate: 5,
+      products: [
+        { addOns: [{ name: "Extra Cheese", price: 80 }, { name: "Extra Sauce", price: 50 }], barcode: "8962000020201", category: "Burgers", name: "Zinger Burger", price: 450, stock: 50 },
+        { addOns: [{ name: "Extra Cheese", price: 80 }, { name: "Extra Patty", price: 150 }], barcode: "8962000020202", category: "Burgers", name: "Beef Burger", price: 380, stock: 40 },
+        { addOns: [{ name: "Extra Sauce", price: 50 }], barcode: "8962000020203", category: "Burgers", name: "Chicken Burger", price: 320, stock: 45 },
+        { barcode: "8962000020204", category: "Sides", name: "Fries Regular", price: 150, stock: 80 },
+        { barcode: "8962000020205", category: "Sides", name: "Fries Large", price: 220, stock: 60 },
+        { barcode: "8962000020206", category: "Drinks", name: "Cold Drink", price: 80, stock: 120 },
+        { barcode: "8962000020207", category: "Sides", name: "Chicken Nuggets 6 Piece", price: 280, stock: 30 },
+        { barcode: "8962000020208", category: "Burgers", name: "Crispy Broast", price: 420, stock: 25 },
+        { barcode: "8962000020209", category: "Drinks", name: "Chocolate Shake", price: 250, stock: 35 },
+      ],
+    },
+    {
+      address: "Model Town Link Road",
+      businessType: "bakery",
+      invoicePrefix: "SUN",
+      name: "Sunbeam Bakery and Mart",
+      ownerEmail: "owner@sunbeam.local",
+      ownerName: "Sunbeam Bakery Owner",
+      phone: "03000000003",
+      slug: "sunbeam-bakery-mart",
+      taxRate: 0,
+      products: [
+        { barcode: "8963000030301", batchNo: "SB-201", category: "Cakes", expiryDate: new Date("2026-11-15"), name: "Chocolate Cake", price: 800, stock: 0, variants: [{ barcode: "8963000030311", label: "500g", price: 800, stock: 8 }, { barcode: "8963000030312", label: "1kg", price: 1500, stock: 5 }, { barcode: "8963000030313", label: "2kg", price: 2800, stock: 3 }] },
+        { barcode: "8963000030302", batchNo: "SB-202", category: "Cakes", expiryDate: new Date("2026-11-15"), name: "Vanilla Cake", price: 700, stock: 0, variants: [{ barcode: "8963000030321", label: "500g", price: 700, stock: 6 }, { barcode: "8963000030322", label: "1kg", price: 1300, stock: 4 }, { barcode: "8963000030323", label: "2kg", price: 2400, stock: 2 }] },
+        { barcode: "8963000030303", batchNo: "SB-203", category: "Breads", expiryDate: new Date("2026-11-12"), name: "Milk Bread", price: 120, stock: 0, variants: [{ barcode: "8963000030331", label: "400g", price: 120, stock: 30 }, { barcode: "8963000030332", label: "800g", price: 220, stock: 20 }] },
+        { barcode: "8963000030304", batchNo: "SB-204", category: "Breads", expiryDate: new Date("2026-11-12"), name: "Brown Bread", price: 140, stock: 0, variants: [{ barcode: "8963000030341", label: "400g", price: 140, stock: 25 }, { barcode: "8963000030342", label: "800g", price: 260, stock: 15 }] },
+        { barcode: "8963000030305", batchNo: "SB-205", category: "Snacks", expiryDate: new Date("2027-02-28"), name: "Cake Rusk Pack", price: 250, stock: 40 },
+        { barcode: "8963000030306", batchNo: "SB-206", category: "Snacks", expiryDate: new Date("2027-01-31"), name: "Butter Cookies 500g", price: 350, stock: 25 },
+        { barcode: "8963000030307", batchNo: "SB-207", category: "Dairy", expiryDate: new Date("2026-11-11"), name: "Fresh Milk 1 Litre", price: 220, stock: 30 },
+        { barcode: "8963000030308", batchNo: "SB-208", category: "Dairy", expiryDate: new Date("2026-11-20"), name: "Yogurt 500g", price: 180, stock: 35 },
+        { barcode: "8963000030309", batchNo: "SB-209", category: "Snacks", expiryDate: new Date("2027-03-31"), name: "Chocolate Biscuits Family Pack", price: 300, stock: 45 },
+        { barcode: "8963000030310", batchNo: "SB-210", category: "Cakes", expiryDate: new Date("2026-11-15"), name: "Cupcake Box of 6", price: 450, stock: 12 },
+      ],
+    },
+    {
+      address: "DHA Phase 5",
+      businessType: "salon",
+      invoicePrefix: "GLOW",
+      name: "Glow Studio Salon",
+      ownerEmail: "owner@glowstudio.local",
+      ownerName: "Glow Studio Owner",
+      phone: "03000000004",
+      slug: "glow-studio-salon",
+      taxRate: 0,
+      services: [
+        { category: "Hair", durationMinutes: 45, name: "Haircut", price: 1500 },
+        { category: "Hair", durationMinutes: 120, name: "Hair Colour", price: 5000 },
+        { category: "Skin", durationMinutes: 60, name: "Facial", price: 3000 },
+        { category: "Nails", durationMinutes: 45, name: "Manicure", price: 1200 },
+        { category: "Nails", durationMinutes: 45, name: "Pedicure", price: 1500 },
+        { category: "Makeup", durationMinutes: 180, name: "Bridal Makeup", price: 15000 },
+        { category: "Skin", durationMinutes: 20, name: "Threading", price: 500 },
+        { category: "Hair", durationMinutes: 30, name: "Head Massage", price: 1000 },
+        { category: "Hair", durationMinutes: 30, name: "Blow Dry", price: 1200 },
+      ],
+    },
+  ];
+
+  for (const shop of shops) {
+    const tenant = await Tenant.create({
+      address: shop.address,
+      businessType: shop.businessType,
+      invoicePrefix: shop.invoicePrefix,
+      name: shop.name,
+      phone: shop.phone,
+      slug: shop.slug,
+      status: "active",
+      taxRate: shop.taxRate,
+    });
+    await User.create({
+      email: shop.ownerEmail,
+      name: shop.ownerName,
+      password: "Owner12345",
+      role: "owner",
+      tenantId: tenant._id,
+    });
+    for (const item of shop.products || []) {
+      await Product.create({
+        addOns: item.addOns || [],
+        barcode: item.barcode,
+        batchNo: item.batchNo || "",
+        category: item.category,
+        expiryDate: item.expiryDate || null,
+        name: item.name,
+        price: item.price,
+        stock: item.stock,
+        tenantId: tenant._id,
+        variants: item.variants || [],
+      });
+    }
+    for (const item of shop.services || []) {
+      await Service.create({
+        category: item.category,
+        durationMinutes: item.durationMinutes,
+        name: item.name,
+        price: item.price,
+        tenantId: tenant._id,
+      });
+    }
+    for (const item of shop.branches || []) {
+      await Branch.create({
+        address: item.address,
+        city: item.city,
+        invoicePrefix: item.invoicePrefix,
+        name: item.name,
+        phone: item.phone,
+        tenantId: tenant._id,
+      });
+    }
+  }
+
+  const cityTenant = await Tenant.findOne({ slug: "city-pharmacy" });
+  await User.create({
+    email: "cashier@citypharmacy.local",
+    name: "City Pharmacy Cashier",
+    password: "Cashier12345",
+    role: "cashier",
+    tenantId: cityTenant._id,
+  });
+}
+
 
 async function main() {
   const results = [];
@@ -42,7 +214,18 @@ async function main() {
 
     const { seed } = require("./seed");
     await seed();
-    check("seed creates super admin and demo tenants", true, "see seed log above");
+    check(
+      "seed creates only the super admin",
+      (await Tenant.countDocuments()) === 0 &&
+        (await Product.countDocuments()) === 0 &&
+        (await Service.countDocuments()) === 0 &&
+        (await User.countDocuments()) === 1,
+      "no demo shops or items, the owner adds them"
+    );
+
+    // Test fixtures only. The production seed creates just the admin;
+    // the shops below exist only inside this in-memory test database.
+    await createFixtures();
 
     const badLogin = await call("/api/auth/login", {
       body: JSON.stringify({ email: "admin@arcsale.local", password: "WrongPassword1" }),
@@ -114,6 +297,34 @@ async function main() {
         !posSource.includes("Admin Home") &&
         !posSource.includes("All Shops"),
       "Admin Home and All Shops must never appear on /t/:slug"
+    );
+
+    // A new shop starts empty, and the Add Product and Add Service forms
+    // offer the categories for the shop business type instead of a free
+    // text field, with Other for a custom category.
+    const categoriesSource = fs.readFileSync(
+      path.join(__dirname, "..", "..", "..", "client", "src", "categories.js"),
+      "utf8"
+    );
+    const salonSource = fs.readFileSync(
+      path.join(__dirname, "..", "..", "..", "client", "src", "components", "SalonTab.jsx"),
+      "utf8"
+    );
+    check(
+      "category lists cover every business type",
+      categoriesSource.includes('"Medicine"') &&
+        categoriesSource.includes('"Burgers"') &&
+        categoriesSource.includes('"Cakes"') &&
+        categoriesSource.includes('"Hair"') &&
+        categoriesSource.includes('"General"'),
+      "pharmacy, fast food, bakery, salon and generic lists must exist"
+    );
+    check(
+      "add product and add service use the category dropdown",
+      posSource.includes("CategorySelect") &&
+        posSource.includes("categoriesFor") &&
+        salonSource.includes("CategorySelect"),
+      "free text category field must be replaced by the dropdown"
     );
 
     const publicTenant = await call("/api/tenants/city-pharmacy");
@@ -226,14 +437,14 @@ async function main() {
 
     const cityProducts = await call("/api/products", { headers: { Authorization: `Bearer ${ownerToken}` } });
     check(
-      "seed products loaded for City Pharmacy",
+      "City Pharmacy has 10 products",
       cityProducts.status === 200 && cityProducts.body.products.length === 10,
       `count=${cityProducts.body.products ? cityProducts.body.products.length : 0}`
     );
 
     const paracetamol = cityProducts.body.products.find((p) => p.barcode === "8961000010101");
     check(
-      "seed Paracetamol has price 45 and stock 120",
+      "Paracetamol has price 45 and stock 120",
       Boolean(paracetamol) && paracetamol.price === 45 && paracetamol.stock === 120
     );
 
@@ -421,7 +632,7 @@ async function main() {
     });
     check("held order can be removed", heldRemoved.status === 200);
 
-    // Phase 3 and 4 checks: returns, reports, templates, bookings,
+    // Phase 3 and 4 checks: returns, reports, categories, bookings,
     // variants, branches and stock transfers.
     const today = new Date().toISOString().slice(0, 10);
     const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
@@ -450,28 +661,35 @@ async function main() {
 
     const sunbeamProducts = await call("/api/products", { headers: { Authorization: `Bearer ${sunbeamToken}` } });
     check(
-      "seed Sunbeam Bakery has 10 products",
+      "Sunbeam Bakery has 10 products",
       sunbeamProducts.status === 200 && sunbeamProducts.body.products.length === 10,
       `count=${sunbeamProducts.body.products ? sunbeamProducts.body.products.length : 0}`
     );
     const chocCake = sunbeamProducts.body.products.find((p) => p.name === "Chocolate Cake");
     check(
-      "seed Chocolate Cake has 3 size variants",
+      "Chocolate Cake has 3 size variants",
       Boolean(chocCake) && chocCake.variants.length === 3 && chocCake.variants.some((v) => v.label === "1kg" && v.stock === 5)
     );
 
     const glowServices = await call("/api/services", { headers: { Authorization: `Bearer ${glowToken}` } });
     check(
-      "seed Glow Studio Salon has 9 services",
+      "Glow Studio Salon has 9 services",
       glowServices.status === 200 && glowServices.body.services.length === 9,
       `count=${glowServices.body.services ? glowServices.body.services.length : 0}`
     );
 
     const roseServices = await call("/api/services", { headers: { Authorization: `Bearer ${roseToken}` } });
     check(
-      "salon template loads 9 services at registration",
-      roseServices.status === 200 && roseServices.body.services.length === 9,
+      "new salon starts with no services",
+      roseServices.status === 200 && roseServices.body.services.length === 0,
       `count=${roseServices.body.services ? roseServices.body.services.length : 0}`
+    );
+
+    const roseProducts = await call("/api/products", { headers: { Authorization: `Bearer ${roseToken}` } });
+    check(
+      "new shop starts with no products",
+      roseProducts.status === 200 && roseProducts.body.products.length === 0,
+      `count=${roseProducts.body.products ? roseProducts.body.products.length : 0}`
     );
 
     // Returns: partial return refunds and restocks, full return closes it.
@@ -812,6 +1030,97 @@ async function main() {
       method: "POST",
     });
     check("transfer of more than branch stock is blocked", transferTooMuch.status === 400);
+
+    // Demo cleanup: removes the old demo shops and starter catalog items,
+    // keeps real shops and everything their owners added.
+    const alImran = await call("/api/tenants", {
+      body: JSON.stringify({
+        address: "Main Bazaar",
+        businessType: "pharmacy",
+        name: "AL-IMRAN",
+        ownerEmail: "owner@al-imran.local",
+        ownerName: "AL-IMRAN Owner",
+        ownerPassword: "Owner12345",
+        phone: "03188697700",
+      }),
+      headers: { Authorization: `Bearer ${adminToken}` },
+      method: "POST",
+    });
+    check("cleanup setup registers AL-IMRAN empty", alImran.status === 201);
+    const alImranLogin = await call("/api/auth/login", {
+      body: JSON.stringify({ email: "owner@al-imran.local", password: "Owner12345" }),
+      method: "POST",
+    });
+    const alImranToken = alImranLogin.body.token;
+
+    // A starter product left over from the old auto-load, plus a product
+    // the owner added himself with his own barcode.
+    const templateProduct = await call("/api/products", {
+      body: JSON.stringify({ barcode: "TMP-PH-001", category: "Medicine", name: "Paracetamol 500mg Strip of 10", price: 45, stock: 100 }),
+      headers: { Authorization: `Bearer ${alImranToken}` },
+      method: "POST",
+    });
+    check("cleanup setup adds a template product to AL-IMRAN", templateProduct.status === 201);
+    const ownProduct = await call("/api/products", {
+      body: JSON.stringify({ barcode: "1112223334445", category: "Medicine", name: "Owner Special Syrup", price: 250, stock: 10 }),
+      headers: { Authorization: `Bearer ${alImranToken}` },
+      method: "POST",
+    });
+    check("cleanup setup adds an owner product to AL-IMRAN", ownProduct.status === 201);
+
+    // A starter service left over in Rose Salon, plus a service the
+    // owner added himself with his own name.
+    const demoService = await call("/api/services", {
+      body: JSON.stringify({ category: "Hair", durationMinutes: 45, name: "Haircut", price: 1500 }),
+      headers: { Authorization: `Bearer ${roseToken}` },
+      method: "POST",
+    });
+    check("cleanup setup adds a demo named service to Rose Salon", demoService.status === 201);
+    const ownService = await call("/api/services", {
+      body: JSON.stringify({ category: "Makeup", durationMinutes: 90, name: "Special Mehndi", price: 5000 }),
+      headers: { Authorization: `Bearer ${roseToken}` },
+      method: "POST",
+    });
+    check("cleanup setup adds an owner service to Rose Salon", ownService.status === 201);
+
+    const citySalesBefore = await Sale.countDocuments({ tenantId: cityTenant._id });
+    const { cleanupDemoData } = require("./cleanupDemo");
+    const cleanupResult = await cleanupDemoData();
+    check(
+      "cleanup removes the 4 demo shops",
+      cleanupResult.tenants === 4 &&
+        (await Tenant.countDocuments({ slug: { $in: ["burger-bites", "city-pharmacy", "glow-studio-salon", "sunbeam-bakery-mart"] } })) === 0,
+      `removed=${cleanupResult.tenants}`
+    );
+    check(
+      "cleanup removes demo shop sales",
+      citySalesBefore > 0 && (await Sale.countDocuments({ tenantId: cityTenant._id })) === 0,
+      `before=${citySalesBefore}`
+    );
+    check(
+      "cleanup removes template products from other shops",
+      (await Product.findOne({ barcode: "TMP-PH-001" })) === null,
+      `removed=${cleanupResult.demoBarcodes}`
+    );
+    check(
+      "cleanup keeps the shop and its own products",
+      (await Tenant.findOne({ slug: "al-imran" })) !== null && (await Product.findOne({ barcode: "1112223334445" })) !== null
+    );
+    check(
+      "cleanup removes demo named services but keeps own services",
+      (await Service.findOne({ name: "Haircut" })) === null && (await Service.findOne({ name: "Special Mehndi" })) !== null,
+      `removed=${cleanupResult.demoServices}`
+    );
+    check("cleanup never removes the super admin", (await User.findOne({ email: "admin@arcsale.local" })) !== null);
+    const cleanupAgain = await cleanupDemoData();
+    check(
+      "cleanup is idempotent",
+      cleanupAgain.tenants === 0 &&
+        cleanupAgain.demoBarcodes === 0 &&
+        cleanupAgain.demoServices === 0 &&
+        (await Tenant.findOne({ slug: "al-imran" })) !== null,
+      "second run removes nothing"
+    );
   } finally {
     server.close();
     await mongod.stop();

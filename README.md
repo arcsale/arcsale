@@ -77,37 +77,26 @@ The server runs on port 5000 by default. Health check:
 curl http://localhost:5000/api/health
 ```
 
-3. Seed the demo data. This creates one super admin and four demo
-   tenants, City Pharmacy, Burger Bites, Sunbeam Bakery and Mart, and
-   Glow Studio Salon, each with an owner login. Seed passwords come from
-   environment variables. If you do not set them, the defaults below are
-   used for local testing only. Change them before any real use.
+3. Seed the database. The seed creates only the super admin. Shops
+   start empty, and each shop owner adds their own products, services
+   and branches from the app. Seed passwords come from environment
+   variables. If you do not set them, the defaults below are used for
+   local testing only. Change them before any real use.
 
 ```
 SEED_SUPERADMIN_EMAIL=admin@arcsale.local
 SEED_SUPERADMIN_PASSWORD=Admin12345
-SEED_OWNER_PASSWORD=Owner12345
 npm run seed
 ```
 
-Seed logins after seeding:
+Seed login after seeding:
 
 - Super admin: admin@arcsale.local with the seed super admin password
-- City Pharmacy owner: owner@citypharmacy.local with the seed owner password
-- City Pharmacy cashier: cashier@citypharmacy.local with the seed cashier password (Cashier12345 by default, local testing only)
-- Burger Bites owner: owner@burgerbites.local with the seed owner password
-- Sunbeam Bakery and Mart owner: owner@sunbeam.local with the seed owner password
-- Glow Studio Salon owner: owner@glowstudio.local with the seed owner password
 
-Seed products: City Pharmacy has 10 products, including Paracetamol 500mg
-at Rs 45 with barcode 8961000010101. Burger Bites has 9 products,
-including Zinger Burger at Rs 450 with barcode 8962000020201, and a
-5 percent tax rate. Sunbeam Bakery and Mart has 10 products, including
-Chocolate Cake in 500g, 1kg and 2kg variants and Milk Bread in 400g and
-800g variants. Glow Studio Salon has 9 services, including Haircut at
-Rs 1500 for 45 minutes and Bridal Makeup at Rs 15000 for 180 minutes.
-City Pharmacy also has two seed branches, Lahore Main with invoice
-prefix LHR and Karachi Branch with invoice prefix KHI.
+Log in as super admin, register a shop from Admin Home, then log in
+as the shop owner to add products and make sales. The category lists
+in the Add Product and Add Service forms follow the shop business
+type: pharmacy, fast food, bakery, mart or salon.
 
 4. Start the frontend in a second terminal.
 

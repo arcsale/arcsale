@@ -49,27 +49,31 @@ repo root, `railway.json`, and production static serving in
 ## Seed the database once
 
 A fresh database is empty, so nobody can log in until the seed runs.
-The seed creates the super admin and the four demo shops. It is safe to
-run more than once, it skips anything that already exists.
+Set `SEED_ON_BOOT=true` as a Railway variable and the server seeds an
+empty database on first start. The seed creates only the super admin.
+New shops start empty, and each shop owner adds their own products,
+services and branches from the app. It is safe to run more than once,
+it skips anything that already exists.
 
-Run it once with the Railway CLI, from the repo root on your machine:
-
-```
-railway login
-railway link
-SEED_ON_BOOT=true (the server seeds an empty database on first start)
-```
-
-The CLI command runs inside the Railway environment, so it uses the
-same `MONGO_URI` as the deployed service. You can also set the seed
-passwords as Railway variables before running it:
+You can also set the super admin login as Railway variables before
+the first deploy:
 
 - `SEED_SUPERADMIN_EMAIL`, default `admin@arcsale.local`
 - `SEED_SUPERADMIN_PASSWORD`, default `Admin12345`
-- `SEED_OWNER_PASSWORD`, default `Owner12345`
-- `SEED_CASHIER_PASSWORD`, default `Cashier12345`
 
 Change these passwords before real use.
+
+## Remove old demo data from a live database once
+
+Databases seeded before demo data was removed from the project still
+hold the four demo shops and their starter items. To clear them, set
+`REMOVE_DEMO_DATA=true` as a Railway variable together with
+`SEED_ON_BOOT=true` for one deploy. On start the server deletes the
+demo shops City Pharmacy, Burger Bites, Sunbeam Bakery and Mart and
+Glow Studio Salon with all of their data, plus any leftover starter
+products and services in other shops. Real shops and everything their
+owners added are kept. Set `REMOVE_DEMO_DATA=false` again after the
+live data is clean, so later restarts do not run the cleanup.
 
 ## First test on the live link
 

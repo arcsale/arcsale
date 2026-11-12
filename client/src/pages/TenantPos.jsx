@@ -2,11 +2,13 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, clearSession, getToken } from "../api.js";
 import BranchesTab from "../components/BranchesTab.jsx";
+import CategorySelect from "../components/CategorySelect.jsx";
 import KitchenTab from "../components/KitchenTab.jsx";
 import Receipt from "../components/Receipt.jsx";
 import ReportsTab from "../components/ReportsTab.jsx";
 import ReturnsTab from "../components/ReturnsTab.jsx";
 import ShopArt from "../components/ShopArt.jsx";
+import { categoriesFor } from "../categories.js";
 
 const QUICK_CASH = [100, 500, 1000, 5000];
 
@@ -45,7 +47,7 @@ export default function TenantPos() {
   const [productForm, setProductForm] = useState({
     barcode: "",
     batchNo: "",
-    category: "General",
+    category: "",
     expiryDate: "",
     name: "",
     price: "",
@@ -116,6 +118,7 @@ export default function TenantPos() {
   }, []);
 
   const categories = ["All", ...new Set(products.map((p) => p.category))];
+  const productCategories = categoriesFor(shop ? shop.businessType : tenant ? tenant.businessType : undefined);
   const visibleProducts = products.filter((p) => {
     if (category !== "All" && p.category !== category) return false;
     if (search && !p.name.toLowerCase().includes(search.toLowerCase())) return false;
@@ -313,7 +316,7 @@ export default function TenantPos() {
   }
 
   function resetProductForm() {
-    setProductForm({ barcode: "", batchNo: "", category: "General", expiryDate: "", name: "", price: "", stock: "" });
+    setProductForm({ barcode: "", batchNo: "", category: "", expiryDate: "", name: "", price: "", stock: "" });
     setEditingId(null);
   }
 
@@ -339,7 +342,7 @@ export default function TenantPos() {
       const body = {
         barcode: productForm.barcode,
         batchNo: productForm.batchNo,
-        category: productForm.category,
+        category: productForm.category || productCategories[0],
         expiryDate: productForm.expiryDate || null,
         name: productForm.name,
         price: Number(productForm.price),
@@ -886,7 +889,7 @@ export default function TenantPos() {
               <form className="mt-4 grid gap-3 md:grid-cols-3" onSubmit={handleProductSubmit}>
                 <input className="rounded-md border border-stone-300 bg-cream px-3 py-2 outline-none focus:border-teal" onChange={(e) => setProductForm({ ...productForm, name: e.target.value })} placeholder="Product name" required value={productForm.name} />
                 <input className="rounded-md border border-stone-300 bg-cream px-3 py-2 outline-none focus:border-teal" onChange={(e) => setProductForm({ ...productForm, barcode: e.target.value })} placeholder="Barcode" required value={productForm.barcode} />
-                <input className="rounded-md border border-stone-300 bg-cream px-3 py-2 outline-none focus:border-teal" onChange={(e) => setProductForm({ ...productForm, category: e.target.value })} placeholder="Category" value={productForm.category} />
+                <CategorySelect categories={productCategories} onChange={(value) => setProductForm({ ...productForm, category: value })} value={productForm.category} />
                 <input className="rounded-md border border-stone-300 bg-cream px-3 py-2 outline-none focus:border-teal" min="0" onChange={(e) => setProductForm({ ...productForm, price: e.target.value })} placeholder="Price" required type="number" value={productForm.price} />
                 <input className="rounded-md border border-stone-300 bg-cream px-3 py-2 outline-none focus:border-teal" min="0" onChange={(e) => setProductForm({ ...productForm, stock: e.target.value })} placeholder="Stock" required type="number" value={productForm.stock} />
                 <input className="rounded-md border border-stone-300 bg-cream px-3 py-2 outline-none focus:border-teal" onChange={(e) => setProductForm({ ...productForm, batchNo: e.target.value })} placeholder="Batch number, pharmacy only" value={productForm.batchNo} />

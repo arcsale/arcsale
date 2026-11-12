@@ -1,5 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
+import CategorySelect from "./CategorySelect.jsx";
+import { categoriesFor } from "../categories.js";
+
+const SALON_CATEGORIES = categoriesFor("salon");
 
 const STATUS_LABELS = {
   cancelled: "Cancel",
@@ -13,7 +17,7 @@ export default function SalonTab({ isOwner }) {
   const [bookings, setBookings] = useState([]);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-  const [serviceForm, setServiceForm] = useState({ category: "General", durationMinutes: "", name: "", price: "" });
+  const [serviceForm, setServiceForm] = useState({ category: "", durationMinutes: "", name: "", price: "" });
   const [bookingForm, setBookingForm] = useState({ customerName: "", customerPhone: "", date: "", serviceId: "", staffName: "", time: "" });
 
   const loadAll = useCallback(async () => {
@@ -33,7 +37,7 @@ export default function SalonTab({ isOwner }) {
     try {
       await api("/services", {
         body: JSON.stringify({
-          category: serviceForm.category,
+          category: serviceForm.category || SALON_CATEGORIES[0],
           durationMinutes: Number(serviceForm.durationMinutes),
           name: serviceForm.name,
           price: Number(serviceForm.price),
@@ -41,7 +45,7 @@ export default function SalonTab({ isOwner }) {
         method: "POST",
       });
       setMessage("Service added");
-      setServiceForm({ category: "General", durationMinutes: "", name: "", price: "" });
+      setServiceForm({ category: "", durationMinutes: "", name: "", price: "" });
       loadAll();
     } catch (err) {
       setError(err.message);
@@ -110,7 +114,7 @@ export default function SalonTab({ isOwner }) {
         {isOwner ? (
           <form className="mt-4 grid gap-3 md:grid-cols-4" onSubmit={handleService}>
             <input className="rounded-md border border-stone-300 bg-cream px-3 py-2 outline-none focus:border-teal" onChange={(e) => setServiceForm({ ...serviceForm, name: e.target.value })} placeholder="Service name" required value={serviceForm.name} />
-            <input className="rounded-md border border-stone-300 bg-cream px-3 py-2 outline-none focus:border-teal" onChange={(e) => setServiceForm({ ...serviceForm, category: e.target.value })} placeholder="Category" value={serviceForm.category} />
+            <CategorySelect categories={SALON_CATEGORIES} onChange={(value) => setServiceForm({ ...serviceForm, category: value })} value={serviceForm.category} />
             <input className="rounded-md border border-stone-300 bg-cream px-3 py-2 outline-none focus:border-teal" min="0" onChange={(e) => setServiceForm({ ...serviceForm, price: e.target.value })} placeholder="Price" required type="number" value={serviceForm.price} />
             <input className="rounded-md border border-stone-300 bg-cream px-3 py-2 outline-none focus:border-teal" min="5" onChange={(e) => setServiceForm({ ...serviceForm, durationMinutes: e.target.value })} placeholder="Duration in minutes" required type="number" value={serviceForm.durationMinutes} />
             <button className="rounded-md bg-teal px-4 py-2 font-bold text-white" type="submit">
