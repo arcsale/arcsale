@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
+import { isDecimalUnit, pricePerText, qtyText } from "../units.js";
 
 function round2(value) {
   return Math.round((Number(value) + Number.EPSILON) * 100) / 100;
@@ -60,6 +61,15 @@ export default function ReturnsTab({ onStockChanged }) {
         })
         .filter(Boolean)
     : [];
+
+  // A return quantity follows the unit the item was sold in: fractions
+  // for kg, gram, liter and ml, whole numbers for everything else,
+  // and never more than was bought.
+  function clampReturnQty(value, item) {
+    const raw = Number(value) || 0;
+    const capped = Math.max(0, Math.min(item.qty, raw));
+    return isDecimalUnit(item.unit) ? round2(capped) : Math.floor(capped);
+  }
   const previewRefund = round2(previewItems.reduce((sum, item) => sum + item.refund, 0));
 
   async function handleSubmit(event) {
@@ -127,7 +137,7 @@ export default function ReturnsTab({ onStockChanged }) {
                       {item.variantLabel ? ` ${item.variantLabel}` : ""}
                     </p>
                     <p className="text-sm text-stone-600">
-                      Rs {item.price} each | Bought {item.qty}
+                      {pricePerText(item.price, item.unit)} | Bought {qtyText(item.qty, item.unit)}
                     </p>
                   </div>
                   <div className="flex items-center gap-2">
@@ -139,7 +149,8 @@ export default function ReturnsTab({ onStockChanged }) {
                       id={`return-${index}`}
                       max={item.qty}
                       min="0"
-                      onChange={(e) => setReturnQty((prev) => ({ ...prev, [index]: Math.max(0, Math.min(item.qty, Number(e.target.value) || 0)) }))}
+                      onChange={(e) => setReturnQty((prev) => ({ ...prev, [index]: clampReturnQty(e.target.value, item) }))}
+                      step={isDecimalUnit(item.unit) ? "0.1" : "1"}
                       type="number"
                       value={returnQty[index] || ""}
                     />
@@ -181,7 +192,7 @@ export default function ReturnsTab({ onStockChanged }) {
                   {ret.reason ? ` | ${ret.reason}` : ""}
                 </p>
                 <p className="text-sm text-stone-600">
-                  {ret.items.map((item) => `${item.name}${item.variantLabel ? ` ${item.variantLabel}` : ""} x ${item.qty}`).join(", ")}
+                  {ret.items.map((item) => `${item.name}${item.variantLabel ? ` ${item.variantLabel}` : ""} x ${qtyText(item.qty, item.unit)}`).join(", ")}
                 </p>
               </li>
             ))}

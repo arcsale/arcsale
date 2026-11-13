@@ -5,6 +5,7 @@ const Branch = require("../models/Branch");
 const BranchStock = require("../models/BranchStock");
 const Product = require("../models/Product");
 const StockTransfer = require("../models/StockTransfer");
+const { cleanQty } = require("../utils/units");
 
 const router = express.Router();
 
@@ -157,9 +158,8 @@ router.get("/:id/stock", requireAuth, enforceTenant, requireRole(["superadmin", 
 router.post("/transfer", requireAuth, enforceTenant, requireRole(["owner", "superadmin"]), async (req, res) => {
   try {
     const { fromBranchId, productId, qty, toBranchId, variantLabel } = req.body || {};
-    const count = Number(qty);
-    if (!productId || !Number.isInteger(count) || count < 1) {
-      return res.status(400).json({ message: "Product and a quantity of at least 1 are required" });
+    if (!productId) {
+      return res.status(400).json({ message: "Product is required" });
     }
     if (String(fromBranchId || "") === String(toBranchId || "")) {
       return res.status(400).json({ message: "Source and destination branches must be different" });
@@ -168,6 +168,11 @@ router.post("/transfer", requireAuth, enforceTenant, requireRole(["owner", "supe
     if (!product) {
       return res.status(404).json({ message: "Product not found" });
     }
+    const checkedQty = cleanQty(qty, product.unit || "piece");
+    if (!checkedQty.ok) {
+      return res.status(400).json({ message: checkedQty.error });
+    }
+    const count = checkedQty.qty;
     const cleanVariant = variantLabel || "";
     if (cleanVariant && !(product.variants || []).some((v) => v.label === cleanVariant)) {
       return res.status(400).json({ message: "This variant does not exist for the product" });
@@ -195,6 +200,7 @@ router.post("/transfer", requireAuth, enforceTenant, requireRole(["owner", "supe
       qty: count,
       tenantId: req.tenantId,
       toBranchId: toBranchId || null,
+      unit: product.unit || "piece",
       variantLabel: cleanVariant,
     });
     return res.status(201).json({
@@ -206,6 +212,7 @@ router.post("/transfer", requireAuth, enforceTenant, requireRole(["owner", "supe
         productName: transfer.productName,
         qty: transfer.qty,
         toBranchId: transfer.toBranchId,
+        unit: transfer.unit,
         variantLabel: transfer.variantLabel,
       },
     });
@@ -229,6 +236,7 @@ router.get("/transfers/list", requireAuth, enforceTenant, requireRole(["superadm
         productName: t.productName,
         qty: t.qty,
         toBranchId: t.toBranchId,
+        unit: t.unit || "piece",
         variantLabel: t.variantLabel,
       })),
     });

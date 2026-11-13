@@ -708,6 +708,136 @@ async function main() {
     });
     check("void restores stock to 119", afterVoid.status === 200 && afterVoid.body.product.stock === 119);
 
+    // Units: a mart sells sugar by the kg and oil by the liter, a
+    // pharmacy sells medicine by the strip. Fractions are allowed for
+    // kg, gram, liter and ml only; whole-number units reject them.
+    const martShop = await call("/api/tenants", {
+      body: JSON.stringify({
+        address: "Jhang Road",
+        businessType: "mart",
+        name: "Malik Mart",
+        ownerEmail: "owner@malikmart.local",
+        ownerName: "Malik Mart Owner",
+        ownerPassword: "Owner12345",
+        phone: "03000000005",
+      }),
+      headers: { Authorization: `Bearer ${adminToken}` },
+      method: "POST",
+    });
+    check("super admin creates a mart shop", martShop.status === 201 && martShop.body.tenant.slug === "malik-mart");
+
+    const martLogin = await call("/api/auth/login", {
+      body: JSON.stringify({ email: "owner@malikmart.local", password: "Owner12345" }),
+      method: "POST",
+    });
+    const martToken = martLogin.body.token;
+    check("mart owner login works", martLogin.status === 200 && Boolean(martToken));
+
+    const sugar = await call("/api/products", {
+      body: JSON.stringify({ barcode: "8964000040401", category: "Grocery", name: "Sugar", price: 200, stock: 50, unit: "kg" }),
+      headers: { Authorization: `Bearer ${martToken}` },
+      method: "POST",
+    });
+    check("mart product can be created with unit kg", sugar.status === 201 && sugar.body.product.unit === "kg");
+
+    const badUnit = await call("/api/products", {
+      body: JSON.stringify({ barcode: "8964000040409", category: "Grocery", name: "Bad Unit Item", price: 10, stock: 1, unit: "sack" }),
+      headers: { Authorization: `Bearer ${martToken}` },
+      method: "POST",
+    });
+    check("an invalid unit is rejected", badUnit.status === 400);
+
+    const oil = await call("/api/products", {
+      body: JSON.stringify({ barcode: "8964000040402", category: "Grocery", name: "Cooking Oil", price: 600, stock: 20, unit: "liter" }),
+      headers: { Authorization: `Bearer ${martToken}` },
+      method: "POST",
+    });
+    check("mart product can be created with unit liter", oil.status === 201 && oil.body.product.unit === "liter");
+
+    const kgSale = await call("/api/sales", {
+      body: JSON.stringify({ cashReceived: 500, items: [{ productId: sugar.body.product.id, qty: 1.5 }], paymentMethod: "cash" }),
+      headers: { Authorization: `Bearer ${martToken}` },
+      method: "POST",
+    });
+    check(
+      "fractional sale of 1.5 kg totals Rs 300 with unit kg on the item",
+      kgSale.status === 201 &&
+        kgSale.body.sale.total === 300 &&
+        kgSale.body.sale.items[0].qty === 1.5 &&
+        kgSale.body.sale.items[0].unit === "kg",
+      kgSale.body.message || ""
+    );
+
+    const sugarAfter = await call("/api/products/barcode/8964000040401", {
+      headers: { Authorization: `Bearer ${martToken}` },
+    });
+    check("fractional sale reduces stock 50 to 48.5 kg", sugarAfter.status === 200 && sugarAfter.body.product.stock === 48.5);
+
+    const kgOversell = await call("/api/sales", {
+      body: JSON.stringify({ cashReceived: 999999, items: [{ productId: sugar.body.product.id, qty: 100 }], paymentMethod: "cash" }),
+      headers: { Authorization: `Bearer ${martToken}` },
+      method: "POST",
+    });
+    check("selling more kg than stock is blocked", kgOversell.status === 400);
+
+    const wholeFraction = await call("/api/sales", {
+      body: JSON.stringify({ cashReceived: 500, items: [{ productId: paracetamol.id, qty: 1.5 }], paymentMethod: "cash" }),
+      headers: { Authorization: `Bearer ${cashierToken}` },
+      method: "POST",
+    });
+    check("a whole-number unit rejects a fractional quantity", wholeFraction.status === 400);
+
+    const kgReturn = await call("/api/returns", {
+      body: JSON.stringify({ invoiceNo: kgSale.body.sale.invoiceNo, items: [{ productId: sugar.body.product.id, qty: 0.5 }] }),
+      headers: { Authorization: `Bearer ${martToken}` },
+      method: "POST",
+    });
+    check(
+      "a fractional return of 0.5 kg refunds Rs 100",
+      kgReturn.status === 201 && kgReturn.body.return.refundAmount === 100 && kgReturn.body.return.items[0].unit === "kg",
+      kgReturn.body.message || JSON.stringify(kgReturn.body)
+    );
+
+    const sugarAfterReturn = await call("/api/products/barcode/8964000040401", {
+      headers: { Authorization: `Bearer ${martToken}` },
+    });
+    check("fractional return restores stock to 49 kg", sugarAfterReturn.status === 200 && sugarAfterReturn.body.product.stock === 49);
+
+    const strip = await call("/api/products", {
+      body: JSON.stringify({ barcode: "8961000010888", category: "Medicine", name: "Aspirin Strip", price: 60, stock: 30, unit: "strip" }),
+      headers: { Authorization: `Bearer ${ownerToken}` },
+      method: "POST",
+    });
+    check("pharmacy product can be created with unit strip", strip.status === 201 && strip.body.product.unit === "strip");
+
+    const stripSale = await call("/api/sales", {
+      body: JSON.stringify({ cashReceived: 500, items: [{ productId: strip.body.product.id, qty: 2 }], paymentMethod: "cash" }),
+      headers: { Authorization: `Bearer ${cashierToken}` },
+      method: "POST",
+    });
+    check(
+      "sale of 2 strips totals Rs 120 with unit strip",
+      stripSale.status === 201 && stripSale.body.sale.total === 120 && stripSale.body.sale.items[0].unit === "strip",
+      stripSale.body.message || ""
+    );
+
+    check("existing products default to piece", paracetamol.unit === "piece");
+
+    const receiptSource = fs.readFileSync(
+      path.join(__dirname, "..", "..", "..", "client", "src", "components", "Receipt.jsx"),
+      "utf8"
+    );
+    check(
+      "receipt shows invoice, units, totals and Powered by Arcignite",
+      receiptSource.includes("sale.invoiceNo") &&
+        receiptSource.includes("qtyText") &&
+        receiptSource.includes("cashierName") &&
+        receiptSource.includes("branchName") &&
+        receiptSource.includes("tenant.footer") &&
+        receiptSource.includes("Powered by Arcignite"),
+      "branding on top, item table with units, totals, footer at the bottom"
+    );
+
     const forgedSale = await call("/api/sales", {
       body: JSON.stringify({
         cashReceived: 100,

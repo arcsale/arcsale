@@ -5,6 +5,7 @@ const Product = require("../models/Product");
 const Return = require("../models/Return");
 const Sale = require("../models/Sale");
 const { round2 } = require("../utils/money");
+const { cleanQty } = require("../utils/units");
 
 const router = express.Router();
 
@@ -39,7 +40,9 @@ async function returnedQtyByItem(tenantId, saleId) {
   for (const ret of returns) {
     for (const item of ret.items) {
       const key = `${String(item.productId)}|${item.variantLabel || ""}`;
-      map.set(key, (map.get(key) || 0) + item.qty);
+      // Rounded so fractional returns, for example 0.5 kg, never
+      // drift by a float artefact.
+      map.set(key, round2((map.get(key) || 0) + item.qty));
     }
   }
   return map;
@@ -96,9 +99,8 @@ router.post("/", async (req, res) => {
     let refundAmount = 0;
 
     for (const item of items) {
-      const qty = Number(item.qty);
-      if (!item.productId || !Number.isInteger(qty) || qty < 1) {
-        return res.status(400).json({ message: "Each returned item needs a product and a quantity of at least 1" });
+      if (!item.productId) {
+        return res.status(400).json({ message: "Each returned item needs a product" });
       }
       const variantLabel = item.variantLabel || "";
       const saleItem = sale.items.find(
@@ -107,8 +109,15 @@ router.post("/", async (req, res) => {
       if (!saleItem) {
         return res.status(400).json({ message: "A returned item was not part of this sale" });
       }
+      // The quantity rule follows the unit the item was sold in, so
+      // 0.5 kg can be returned but 1.5 piece cannot.
+      const checkedQty = cleanQty(item.qty, saleItem.unit || "piece");
+      if (!checkedQty.ok) {
+        return res.status(400).json({ message: checkedQty.error });
+      }
+      const qty = checkedQty.qty;
       const key = `${String(item.productId)}|${variantLabel}`;
-      const remaining = saleItem.qty - (alreadyReturned.get(key) || 0);
+      const remaining = round2(saleItem.qty - (alreadyReturned.get(key) || 0));
       if (qty > remaining) {
         return res.status(400).json({
           message: `Only ${remaining} of ${saleItem.name} can still be returned`,
@@ -123,6 +132,7 @@ router.post("/", async (req, res) => {
         productId: saleItem.productId,
         qty,
         refund,
+        unit: saleItem.unit || "piece",
         variantLabel,
       });
     }
@@ -155,7 +165,7 @@ router.post("/", async (req, res) => {
     const afterReturned = await returnedQtyByItem(req.tenantId, sale._id);
     const fullyReturned = sale.items.every((s) => {
       const key = `${String(s.productId)}|${s.variantLabel || ""}`;
-      return (afterReturned.get(key) || 0) >= s.qty;
+      return round2(afterReturned.get(key) || 0) >= round2(s.qty);
     });
     sale.status = fullyReturned ? "returned" : "partially-returned";
     await sale.save();

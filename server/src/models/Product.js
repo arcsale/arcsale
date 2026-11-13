@@ -28,7 +28,12 @@ const productSchema = new mongoose.Schema(
     cost: { default: 0, min: 0, type: Number },
     stock: { default: 0, min: 0, required: true, type: Number },
     category: { default: "General", trim: true, type: String },
-    unit: { default: "piece", trim: true, type: String },
+    unit: {
+      default: "piece",
+      enum: ["piece", "kg", "gram", "liter", "ml", "packet", "box", "dozen", "strip", "bottle", "tube", "serving"],
+      trim: true,
+      type: String,
+    },
     expiryDate: { default: null, type: Date },
     batchNo: { default: "", trim: true, type: String },
     variants: { default: [], type: [variantSchema] },

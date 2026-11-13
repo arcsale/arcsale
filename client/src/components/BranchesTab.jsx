@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
+import { isDecimalUnit, qtyText } from "../units.js";
 
 export default function BranchesTab({ isOwner, products }) {
   const [branches, setBranches] = useState([]);
@@ -158,13 +159,15 @@ export default function BranchesTab({ isOwner, products }) {
             ) : null}
             <input
               className="rounded-md border border-stone-300 bg-cream px-3 py-2 outline-none focus:border-teal"
-              min="1"
+              min={selectedProduct && isDecimalUnit(selectedProduct.unit) ? "0.1" : "1"}
               onChange={(e) => setTransferForm({ ...transferForm, qty: e.target.value })}
               placeholder="Quantity"
               required
+              step={selectedProduct && isDecimalUnit(selectedProduct.unit) ? "0.1" : "1"}
               type="number"
               value={transferForm.qty}
             />
+            {selectedProduct ? <span className="self-center text-sm font-bold text-stone-600">{selectedProduct.unit || "piece"}</span> : null}
             <select
               className="rounded-md border border-stone-300 bg-cream px-3 py-2 outline-none focus:border-teal"
               onChange={(e) => setTransferForm({ ...transferForm, fromBranchId: e.target.value })}
@@ -202,7 +205,7 @@ export default function BranchesTab({ isOwner, products }) {
                     {transfer.productName}
                     {transfer.variantLabel ? ` ${transfer.variantLabel}` : ""}
                   </span>
-                  {` | ${transfer.qty} | ${branchName(transfer.fromBranchId)} to ${branchName(transfer.toBranchId)} | ${new Date(transfer.createdAt).toLocaleString()}`}
+                  {` | ${qtyText(transfer.qty, transfer.unit)} | ${branchName(transfer.fromBranchId)} to ${branchName(transfer.toBranchId)} | ${new Date(transfer.createdAt).toLocaleString()}`}
                 </li>
               ))}
             </ul>

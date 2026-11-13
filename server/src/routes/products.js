@@ -2,6 +2,9 @@ const express = require("express");
 const { requireAuth, requireRole } = require("../middleware/auth");
 const { enforceTenant } = require("../middleware/tenant");
 const Product = require("../models/Product");
+const Tenant = require("../models/Tenant");
+const { round2 } = require("../utils/money");
+const { isValidUnit } = require("../utils/units");
 
 const router = express.Router();
 
@@ -32,11 +35,22 @@ function toProductJson(product) {
     isActive: product.isActive,
     name: product.name,
     price: product.price,
-    stock: product.stock,
+    // Stock is rounded to 2 decimals so a fractional sale, for
+    // example 0.5 kg, never shows a float artefact like 9.700000001.
+    stock: round2(product.stock),
     tenantId: product.tenantId,
-    unit: product.unit,
-    variants: product.variants || [],
+    unit: product.unit || "piece",
+    variants: (product.variants || []).map((v) => {
+      const plain = v && typeof v.toObject === "function" ? v.toObject() : v;
+      return { ...plain, stock: round2(plain.stock) };
+    }),
   };
+}
+
+// The units this shop may use depend on its business type.
+async function shopBusinessType(req) {
+  const tenant = await Tenant.findById(req.tenantId).select("businessType").lean();
+  return tenant ? tenant.businessType : null;
 }
 
 // List products of this shop only. Optional search and category filters.
@@ -129,6 +143,10 @@ router.post("/", requireRole(["owner", "superadmin"]), async (req, res) => {
     if (Number(price) < 0 || (stock !== undefined && Number(stock) < 0)) {
       return res.status(400).json({ message: "Price and stock cannot be negative" });
     }
+    const cleanUnit = unit || "piece";
+    if (!isValidUnit(cleanUnit, await shopBusinessType(req))) {
+      return res.status(400).json({ message: "This unit is not used for this shop type" });
+    }
     const existing = await Product.findOne({ ...tenantFilter(req), barcode: String(barcode).trim() });
     if (existing) {
       return res.status(409).json({ message: "This barcode already exists in this shop" });
@@ -145,7 +163,7 @@ router.post("/", requireRole(["owner", "superadmin"]), async (req, res) => {
       price: Number(price),
       stock: Number(stock) || 0,
       tenantId: req.tenantId,
-      unit: unit || "piece",
+      unit: cleanUnit,
       variants: cleanVariants(variants),
     });
     return res.status(201).json({ product: toProductJson(product) });
@@ -174,7 +192,12 @@ router.put("/:id", requireRole(["owner", "superadmin"]), async (req, res) => {
     }
     if (name !== undefined) product.name = String(name).trim();
     if (category !== undefined) product.category = category;
-    if (unit !== undefined) product.unit = unit;
+    if (unit !== undefined) {
+      if (!isValidUnit(unit, await shopBusinessType(req))) {
+        return res.status(400).json({ message: "This unit is not used for this shop type" });
+      }
+      product.unit = unit;
+    }
     if (batchNo !== undefined) product.batchNo = batchNo;
     if (expiryDate !== undefined) product.expiryDate = expiryDate || null;
     if (price !== undefined) {

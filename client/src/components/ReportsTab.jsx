@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
+import { isDecimalUnit, qtyText } from "../units.js";
 
 function todayStr() {
   return new Date().toISOString().slice(0, 10);
@@ -135,7 +136,7 @@ export default function ReportsTab({ isOwner, products, shop }) {
                     <p className="font-bold">{product.name}</p>
                     <p className="text-sm text-stone-600">{product.category}</p>
                   </div>
-                  <span className={`font-bold ${product.stock <= 5 ? "text-red-700" : "text-amber-800"}`}>{product.stock} left</span>
+                  <span className={`font-bold ${product.stock <= 5 ? "text-red-700" : "text-amber-800"}`}>{qtyText(product.stock, product.unit)} left</span>
                 </li>
               ))}
             </ul>
@@ -156,8 +157,8 @@ export default function ReportsTab({ isOwner, products, shop }) {
                       {product.variantLabel ? ` ${product.variantLabel}` : ""}
                     </p>
                     <p className="text-sm text-stone-600">
-                      Sold {product.qtySold}
-                      {product.returnedQty > 0 ? ` | Returned ${product.returnedQty} | Net ${product.netQty}` : ""}
+                      Sold {qtyText(product.qtySold, product.unit)}
+                      {product.returnedQty > 0 ? ` | Returned ${qtyText(product.returnedQty, product.unit)} | Net ${qtyText(product.netQty, product.unit)}` : ""}
                     </p>
                   </div>
                   <span className="font-bold">Rs {product.revenue.toFixed(2)}</span>
@@ -202,13 +203,15 @@ export default function ReportsTab({ isOwner, products, shop }) {
             ) : null}
             <input
               className="w-24 rounded-md border border-stone-300 bg-cream px-3 py-2 outline-none focus:border-teal"
-              min="1"
+              min={selectedProduct && isDecimalUnit(selectedProduct.unit) ? "0.1" : "1"}
               onChange={(e) => setWasteForm({ ...wasteForm, qty: e.target.value })}
               placeholder="Qty"
               required
+              step={selectedProduct && isDecimalUnit(selectedProduct.unit) ? "0.1" : "1"}
               type="number"
               value={wasteForm.qty}
             />
+            {selectedProduct ? <span className="self-center text-sm font-bold text-stone-600">{selectedProduct.unit || "piece"}</span> : null}
             <input
               className="min-w-0 flex-1 rounded-md border border-stone-300 bg-cream px-3 py-2 outline-none focus:border-teal"
               onChange={(e) => setWasteForm({ ...wasteForm, reason: e.target.value })}
@@ -227,7 +230,7 @@ export default function ReportsTab({ isOwner, products, shop }) {
                     {record.productName}
                     {record.variantLabel ? ` ${record.variantLabel}` : ""}
                   </span>
-                  {` | ${record.qty} | ${record.reason || "No reason"} | ${new Date(record.createdAt).toLocaleDateString()}`}
+                  {` | ${qtyText(record.qty, record.unit)} | ${record.reason || "No reason"} | ${new Date(record.createdAt).toLocaleDateString()}`}
                 </li>
               ))}
             </ul>

@@ -3,6 +3,7 @@ const { requireAuth, requireRole } = require("../middleware/auth");
 const { enforceTenant } = require("../middleware/tenant");
 const HeldOrder = require("../models/HeldOrder");
 const Product = require("../models/Product");
+const { cleanQty } = require("../utils/units");
 
 const router = express.Router();
 
@@ -44,15 +45,40 @@ router.post("/", async (req, res) => {
     }
     const heldItems = [];
     for (const item of items) {
-      const qty = Number(item.qty);
-      if (!item.productId || !Number.isInteger(qty) || qty < 1) {
-        return res.status(400).json({ message: "Each item needs a product and a quantity of at least 1" });
+      if (!item.productId) {
+        return res.status(400).json({ message: "Each item needs a product" });
       }
       const product = await Product.findOne({ ...tenantFilter(req), _id: item.productId, isActive: true });
       if (!product) {
         return res.status(404).json({ message: "A product in this order was not found" });
       }
-      heldItems.push({ name: product.name, price: product.price, productId: product._id, qty });
+      const checkedQty = cleanQty(item.qty, product.unit || "piece");
+      if (!checkedQty.ok) {
+        return res.status(400).json({ message: checkedQty.error });
+      }
+      const variantLabel = item.variantLabel || "";
+      if (variantLabel && !(product.variants || []).some((v) => v.label === variantLabel)) {
+        return res.status(400).json({ message: `Variant ${variantLabel} does not exist for ${product.name}` });
+      }
+      const chosenAddOns = [];
+      for (const addOn of item.addOns || []) {
+        const found = (product.addOns || []).find((a) => a.name === addOn.name);
+        if (!found) {
+          return res.status(400).json({ message: `Add on ${addOn.name} does not exist for ${product.name}` });
+        }
+        chosenAddOns.push({ name: found.name, price: found.price });
+      }
+      // Unit, variant and add ons are kept so resuming the order
+      // restores the cart exactly as it was held.
+      heldItems.push({
+        addOns: chosenAddOns,
+        name: product.name,
+        price: product.price,
+        productId: product._id,
+        qty: checkedQty.qty,
+        unit: product.unit || "piece",
+        variantLabel,
+      });
     }
     const order = await HeldOrder.create({
       branchId: req.user.branchId || null,

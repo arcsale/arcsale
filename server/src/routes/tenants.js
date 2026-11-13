@@ -23,6 +23,7 @@ router.get("/me", requireAuth, enforceTenant, requireRole(["owner", "cashier"]),
     return res.json({
       address: tenant.address,
       businessType: tenant.businessType,
+      footer: tenant.footer || "",
       invoicePrefix: tenant.invoicePrefix,
       logo: tenant.logo,
       name: tenant.name,

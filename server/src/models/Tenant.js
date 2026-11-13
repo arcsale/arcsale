@@ -15,6 +15,7 @@ const tenantSchema = new mongoose.Schema(
     logo: { default: "", trim: true, type: String },
     address: { default: "", trim: true, type: String },
     phone: { default: "", trim: true, type: String },
+    footer: { default: "", trim: true, type: String },
     status: { default: "active", enum: ["active", "disabled"], type: String },
   },
   { timestamps: true }

@@ -1,12 +1,15 @@
 const express = require("express");
 const { requireAuth, requireRole } = require("../middleware/auth");
 const { enforceTenant } = require("../middleware/tenant");
+const Branch = require("../models/Branch");
 const Product = require("../models/Product");
 const Return = require("../models/Return");
 const Sale = require("../models/Sale");
 const Tenant = require("../models/Tenant");
+const User = require("../models/User");
 const { nextInvoiceNo } = require("../utils/invoice");
 const { calcTotals, round2 } = require("../utils/money");
+const { cleanQty } = require("../utils/units");
 
 const router = express.Router();
 
@@ -98,14 +101,20 @@ router.post("/", async (req, res) => {
 
     const saleItems = [];
     for (const item of items) {
-      const qty = Number(item.qty);
-      if (!item.productId || !Number.isInteger(qty) || qty < 1) {
-        return res.status(400).json({ message: "Each item needs a product and a quantity of at least 1" });
+      if (!item.productId) {
+        return res.status(400).json({ message: "Each item needs a product" });
       }
       const product = await Product.findOne({ tenantId: req.tenantId, _id: item.productId, isActive: true });
       if (!product) {
         return res.status(404).json({ message: "A product in this sale was not found" });
       }
+      // The quantity rule follows the product unit: kg, gram, liter
+      // and ml allow fractions, every other unit needs a whole number.
+      const checkedQty = cleanQty(item.qty, product.unit || "piece");
+      if (!checkedQty.ok) {
+        return res.status(400).json({ message: checkedQty.error });
+      }
+      const qty = checkedQty.qty;
       if (isExpired(product)) {
         return res.status(400).json({ message: `${product.name} is expired and cannot be sold` });
       }
@@ -133,6 +142,7 @@ router.post("/", async (req, res) => {
         price: unitPrice,
         productId: product._id,
         qty,
+        unit: product.unit || "piece",
         variantLabel,
       });
     }
@@ -207,9 +217,16 @@ router.post("/", async (req, res) => {
       total: totals.total,
     });
 
+    const cashier = await User.findById(req.user.id).select("name").lean();
+    let branchName = "";
+    if (saleBranchId) {
+      const branch = await Branch.findById(saleBranchId).select("name").lean();
+      if (branch) branchName = branch.name;
+    }
+
     return res.status(201).json({
-      sale: toSaleJson(sale),
-      tenant: { address: tenant.address, logo: tenant.logo, name: tenant.name, phone: tenant.phone },
+      sale: { ...toSaleJson(sale), branchName, cashierName: cashier ? cashier.name : "" },
+      tenant: { address: tenant.address, footer: tenant.footer || "", logo: tenant.logo, name: tenant.name, phone: tenant.phone },
     });
   } catch (error) {
     if (error && error.code === 11000) {

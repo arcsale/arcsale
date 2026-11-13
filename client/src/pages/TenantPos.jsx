@@ -8,7 +8,9 @@ import Receipt from "../components/Receipt.jsx";
 import ReportsTab from "../components/ReportsTab.jsx";
 import ReturnsTab from "../components/ReturnsTab.jsx";
 import ShopArt, { ArcSaleLogo } from "../components/ShopArt.jsx";
+import UnitSelect from "../components/UnitSelect.jsx";
 import { categoriesFor } from "../categories.js";
+import { isDecimalUnit, pricePerText, qtyText, unitsFor } from "../units.js";
 
 const QUICK_CASH = [100, 500, 1000, 5000];
 
@@ -52,6 +54,7 @@ export default function TenantPos() {
     name: "",
     price: "",
     stock: "",
+    unit: "piece",
   });
   const [editingId, setEditingId] = useState(null);
   const videoRef = useRef(null);
@@ -132,6 +135,7 @@ export default function TenantPos() {
 
   const categories = ["All", ...new Set(products.map((p) => p.category))];
   const productCategories = categoriesFor(shop ? shop.businessType : tenant ? tenant.businessType : undefined);
+  const productUnits = unitsFor(shop ? shop.businessType : tenant ? tenant.businessType : undefined);
   const visibleProducts = products.filter((p) => {
     if (category !== "All" && p.category !== category) return false;
     if (search && !p.name.toLowerCase().includes(search.toLowerCase())) return false;
@@ -160,16 +164,26 @@ export default function TenantPos() {
       if (found) {
         return prev.map((item) => (item.key === key ? { ...item, qty: item.qty + 1 } : item));
       }
-      return [...prev, { addOns: chosenAddOns, key, name: product.name, price, productId: product.id, qty: 1, variantLabel }];
+      return [...prev, { addOns: chosenAddOns, key, name: product.name, price, productId: product.id, qty: 1, unit: product.unit || "piece", variantLabel }];
     });
     setMessage(`${product.name}${variantLabel ? ` ${variantLabel}` : ""} added to cart`);
   }
 
-  function changeQty(key, qty) {
-    if (qty < 1) {
+  // Quantity rules follow the item unit: kg, gram, liter and ml allow
+  // fractions in steps of 0.5 on the buttons or any decimal typed in,
+  // every other unit counts whole numbers only. Zero or less removes
+  // the line from the cart.
+  function changeQty(key, nextQty, unit) {
+    const decimal = isDecimalUnit(unit);
+    let qty = Number(nextQty);
+    if (!Number.isFinite(qty)) return;
+    qty = decimal ? round2(qty) : Math.round(qty);
+    if (qty <= 0) {
       setCart((prev) => prev.filter((item) => item.key !== key));
       return;
     }
+    if (!decimal && qty < 1) qty = 1;
+    if (decimal && qty < 0.1) qty = 0.1;
     setCart((prev) => prev.map((item) => (item.key === key ? { ...item, qty } : item)));
   }
 
@@ -303,7 +317,7 @@ export default function TenantPos() {
   }
 
   async function handleResume(order) {
-    setCart(order.items.map((item) => ({ addOns: item.addOns || [], key: `${item.productId}|${item.variantLabel || ""}|${(item.addOns || []).map((a) => a.name).join("+")}`, name: item.name, price: item.price, productId: item.productId, qty: item.qty, variantLabel: item.variantLabel || "" })));
+    setCart(order.items.map((item) => ({ addOns: item.addOns || [], key: `${item.productId}|${item.variantLabel || ""}|${(item.addOns || []).map((a) => a.name).join("+")}`, name: item.name, price: item.price, productId: item.productId, qty: item.qty, unit: item.unit || "piece", variantLabel: item.variantLabel || "" })));
     setDiscountType(order.discountType);
     setDiscountValue(String(order.discountValue || ""));
     try {
@@ -329,7 +343,7 @@ export default function TenantPos() {
   }
 
   function resetProductForm() {
-    setProductForm({ barcode: "", batchNo: "", category: "", expiryDate: "", name: "", price: "", stock: "" });
+    setProductForm({ barcode: "", batchNo: "", category: "", expiryDate: "", name: "", price: "", stock: "", unit: "piece" });
     setEditingId(null);
   }
 
@@ -343,6 +357,7 @@ export default function TenantPos() {
       name: product.name,
       price: String(product.price),
       stock: String(product.stock),
+      unit: product.unit || "piece",
     });
     setTab("products");
   }
@@ -360,6 +375,7 @@ export default function TenantPos() {
         name: productForm.name,
         price: Number(productForm.price),
         stock: Number(productForm.stock),
+        unit: productForm.unit || "piece",
       };
       if (editingId) {
         await api(`/products/${editingId}`, { body: JSON.stringify(body), method: "PUT" });
@@ -477,7 +493,7 @@ export default function TenantPos() {
           <div className="mt-4 rounded-xl border border-amber-300 bg-amber-50 p-4 shadow-sm">
             <p className="font-bold text-amber-800">Low stock</p>
             <p className="text-sm text-amber-800">
-              {lowStock.map((p) => `${p.name} (${p.stock} left)`).join(", ")}
+              {lowStock.map((p) => `${p.name} (${qtyText(p.stock, p.unit)} left)`).join(", ")}
             </p>
           </div>
         ) : null}
@@ -597,12 +613,12 @@ export default function TenantPos() {
                       <div className="rounded-lg border border-stone-200 bg-cream p-3 shadow-sm" key={product.id}>
                         <p className="font-bold">{product.name}</p>
                         <p className="text-sm text-stone-600">
-                          {product.category} | Rs {product.price}
+                          {product.category} | {pricePerText(product.price, product.unit)}
                         </p>
                         {hasVariants ? (
                           <p className="text-sm font-bold text-leaf">Sizes from Rs {Math.min(...product.variants.map((v) => v.price))}</p>
                         ) : (
-                          <p className={`text-sm font-bold ${product.stock <= 5 ? "text-red-700" : "text-leaf"}`}>Stock {product.stock}</p>
+                          <p className={`text-sm font-bold ${product.stock <= 5 ? "text-red-700" : "text-leaf"}`}>Stock {qtyText(product.stock, product.unit)}</p>
                         )}
                         {product.expiryDate ? <p className="text-xs text-stone-500">Expiry {String(product.expiryDate).slice(0, 10)}</p> : null}
                         {product.batchNo ? <p className="text-xs text-stone-500">Batch {product.batchNo}</p> : null}
@@ -668,16 +684,24 @@ export default function TenantPos() {
                           {item.variantLabel ? ` ${item.variantLabel}` : ""}
                         </p>
                         <p className="text-sm text-stone-600">
-                          Rs {item.price} each
+                          {pricePerText(item.price, item.unit)}
                           {item.addOns && item.addOns.length > 0 ? ` | Add ons: ${item.addOns.map((a) => a.name).join(", ")}` : ""}
                         </p>
                       </div>
                       <div className="flex items-center gap-2">
-                        <button className="rounded-md bg-amber-100 px-2 py-1 font-bold text-amber-800" onClick={() => changeQty(item.key, item.qty - 1)} type="button">
+                        <button className="rounded-md bg-amber-100 px-2 py-1 font-bold text-amber-800" onClick={() => changeQty(item.key, item.qty - (isDecimalUnit(item.unit) ? 0.5 : 1), item.unit)} type="button">
                           -
                         </button>
-                        <span className="w-6 text-center font-bold">{item.qty}</span>
-                        <button className="rounded-md bg-emerald-100 px-2 py-1 font-bold text-leaf" onClick={() => changeQty(item.key, item.qty + 1)} type="button">
+                        <input
+                          aria-label={`Quantity of ${item.name}`}
+                          className="w-16 rounded-md border border-stone-300 bg-cream px-1 py-1 text-center font-bold outline-none focus:border-teal"
+                          min={isDecimalUnit(item.unit) ? "0.1" : "1"}
+                          onChange={(e) => changeQty(item.key, e.target.value, item.unit)}
+                          step={isDecimalUnit(item.unit) ? "0.1" : "1"}
+                          type="number"
+                          value={item.qty}
+                        />
+                        <button className="rounded-md bg-emerald-100 px-2 py-1 font-bold text-leaf" onClick={() => changeQty(item.key, item.qty + (isDecimalUnit(item.unit) ? 0.5 : 1), item.unit)} type="button">
                           +
                         </button>
                         <span className="w-20 text-right font-bold">Rs {(item.price * item.qty).toFixed(2)}</span>
@@ -863,7 +887,7 @@ export default function TenantPos() {
                   <li className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-stone-200 bg-cream p-3" key={order.id}>
                     <div>
                       <p className="font-bold">
-                        {order.items.map((item) => `${item.name} x ${item.qty}`).join(", ")}
+                        {order.items.map((item) => `${item.name} x ${qtyText(item.qty, item.unit)}`).join(", ")}
                       </p>
                       <p className="text-sm text-stone-600">
                         {new Date(order.createdAt).toLocaleString()}
@@ -907,6 +931,7 @@ export default function TenantPos() {
                 <input className="rounded-md border border-stone-300 bg-cream px-3 py-2 outline-none focus:border-teal" onChange={(e) => setProductForm({ ...productForm, name: e.target.value })} placeholder="Product name" required value={productForm.name} />
                 <input className="rounded-md border border-stone-300 bg-cream px-3 py-2 outline-none focus:border-teal" onChange={(e) => setProductForm({ ...productForm, barcode: e.target.value })} placeholder="Barcode" required value={productForm.barcode} />
                 <CategorySelect categories={productCategories} onChange={(value) => setProductForm({ ...productForm, category: value })} value={productForm.category} />
+                <UnitSelect onChange={(value) => setProductForm({ ...productForm, unit: value })} units={productUnits} value={productForm.unit} />
                 <input className="rounded-md border border-stone-300 bg-cream px-3 py-2 outline-none focus:border-teal" min="0" onChange={(e) => setProductForm({ ...productForm, price: e.target.value })} placeholder="Price" required type="number" value={productForm.price} />
                 <input className="rounded-md border border-stone-300 bg-cream px-3 py-2 outline-none focus:border-teal" min="0" onChange={(e) => setProductForm({ ...productForm, stock: e.target.value })} placeholder="Stock" required type="number" value={productForm.stock} />
                 <input className="rounded-md border border-stone-300 bg-cream px-3 py-2 outline-none focus:border-teal" onChange={(e) => setProductForm({ ...productForm, batchNo: e.target.value })} placeholder="Batch number, pharmacy only" value={productForm.batchNo} />
@@ -929,7 +954,7 @@ export default function TenantPos() {
                   <div>
                     <p className="font-bold">{product.name}</p>
                     <p className="text-sm text-stone-600">
-                      {product.barcode} | {product.category} | Rs {product.price} | Stock {product.stock}
+                      {product.barcode} | {product.category} | {pricePerText(product.price, product.unit)} | Stock {qtyText(product.stock, product.unit)}
                       {product.expiryDate ? ` | Expiry ${String(product.expiryDate).slice(0, 10)}` : ""}
                       {product.batchNo ? ` | Batch ${product.batchNo}` : ""}
                     </p>

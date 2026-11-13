@@ -8,7 +8,8 @@ const stockTransferSchema = new mongoose.Schema(
     productId: { ref: "Product", required: true, type: mongoose.Schema.Types.ObjectId },
     productName: { required: true, trim: true, type: String },
     variantLabel: { default: "", trim: true, type: String },
-    qty: { min: 1, required: true, type: Number },
+    qty: { min: 0, required: true, type: Number },
+    unit: { default: "piece", trim: true, type: String },
     createdBy: { ref: "User", required: true, type: mongoose.Schema.Types.ObjectId },
   },
   { timestamps: true }

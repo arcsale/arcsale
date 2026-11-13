@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api.js";
 
+import { qtyText } from "../units.js";
+
 export default function KitchenTab() {
   const [orders, setOrders] = useState([]);
   const [error, setError] = useState("");
@@ -42,7 +44,7 @@ export default function KitchenTab() {
                 {order.items.map((item, index) => (
                   <li key={`${item.productId}-${index}`}>
                     {item.name}
-                    {item.variantLabel ? ` ${item.variantLabel}` : ""} x {item.qty}
+                    {item.variantLabel ? ` ${item.variantLabel}` : ""} x {qtyText(item.qty, item.unit)}
                     {item.addOns && item.addOns.length > 0 ? ` | Add ons: ${item.addOns.map((a) => a.name).join(", ")}` : ""}
                   </li>
                 ))}

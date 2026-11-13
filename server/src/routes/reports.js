@@ -176,6 +176,7 @@ router.get("/product-wise", async (req, res) => {
           qtySold: 0,
           revenue: 0,
           returnedQty: 0,
+          unit: item.unit || "piece",
           variantLabel: item.variantLabel || "",
         };
         entry.qtySold += item.qty;

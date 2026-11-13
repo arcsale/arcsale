@@ -5,7 +5,13 @@ const heldItemSchema = new mongoose.Schema(
     productId: { ref: "Product", required: true, type: mongoose.Schema.Types.ObjectId },
     name: { required: true, type: String },
     price: { required: true, type: Number },
-    qty: { min: 1, required: true, type: Number },
+    qty: { min: 0, required: true, type: Number },
+    unit: { default: "piece", trim: true, type: String },
+    variantLabel: { default: "", trim: true, type: String },
+    addOns: {
+      default: [],
+      type: [{ name: { required: true, type: String }, price: { required: true, type: Number } }],
+    },
   },
   { _id: false }
 );

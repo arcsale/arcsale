@@ -3,6 +3,7 @@ const { requireAuth, requireRole } = require("../middleware/auth");
 const { enforceTenant } = require("../middleware/tenant");
 const Product = require("../models/Product");
 const Wastage = require("../models/Wastage");
+const { cleanQty } = require("../utils/units");
 
 const router = express.Router();
 
@@ -27,6 +28,7 @@ router.get("/", async (req, res) => {
         productName: record.productName,
         qty: record.qty,
         reason: record.reason,
+        unit: record.unit || "piece",
         variantLabel: record.variantLabel,
       })),
     });
@@ -40,14 +42,18 @@ router.get("/", async (req, res) => {
 router.post("/", requireRole(["owner", "superadmin"]), async (req, res) => {
   try {
     const { productId, qty, reason, variantLabel } = req.body || {};
-    const count = Number(qty);
-    if (!productId || !Number.isInteger(count) || count < 1) {
-      return res.status(400).json({ message: "Product and a quantity of at least 1 are required" });
+    if (!productId) {
+      return res.status(400).json({ message: "Product is required" });
     }
     const product = await Product.findOne({ ...tenantFilter(req), _id: productId, isActive: true });
     if (!product) {
       return res.status(404).json({ message: "Product not found" });
     }
+    const checkedQty = cleanQty(qty, product.unit || "piece");
+    if (!checkedQty.ok) {
+      return res.status(400).json({ message: checkedQty.error });
+    }
+    const count = checkedQty.qty;
     const cleanVariant = variantLabel || "";
     if (cleanVariant) {
       const variant = (product.variants || []).find((v) => v.label === cleanVariant);
@@ -76,6 +82,7 @@ router.post("/", requireRole(["owner", "superadmin"]), async (req, res) => {
       qty: count,
       reason: reason || "",
       tenantId: req.tenantId,
+      unit: product.unit || "piece",
       variantLabel: cleanVariant,
     });
     return res.status(201).json({
@@ -87,6 +94,7 @@ router.post("/", requireRole(["owner", "superadmin"]), async (req, res) => {
         productName: record.productName,
         qty: record.qty,
         reason: record.reason,
+        unit: record.unit,
         variantLabel: record.variantLabel,
       },
     });
