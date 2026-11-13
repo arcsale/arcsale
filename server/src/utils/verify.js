@@ -331,6 +331,20 @@ async function main() {
       "photos first, SVG only when a photo fails to load"
     );
 
+    // Every shop POS header offers Arcignite Support, opening arcignite.com
+    // in a new tab, and the admin support section links there too.
+    const tenantPosSource = fs.readFileSync(
+      path.join(__dirname, "..", "..", "..", "client", "src", "pages", "TenantPos.jsx"),
+      "utf8"
+    );
+    check(
+      "Shop POS header has Arcignite Support link",
+      tenantPosSource.includes("Arcignite Support") &&
+        tenantPosSource.includes("https://arcignite.com/") &&
+        tenantPosSource.includes('target="_blank"'),
+      "every shop links to arcignite.com"
+    );
+
     // A new shop starts empty, and the Add Product and Add Service forms
     // offer the categories for the shop business type instead of a free
     // text field, with Other for a custom category.

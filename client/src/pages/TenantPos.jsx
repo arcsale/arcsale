@@ -451,6 +451,9 @@ export default function TenantPos() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <ArcSaleLogo size={36} />
+            <a className="rounded-md bg-teal px-4 py-2 font-bold text-white" href="https://arcignite.com/" rel="noreferrer" target="_blank">
+              Arcignite Support
+            </a>
             <button className="rounded-md bg-white px-4 py-2 font-bold text-ink ring-1 ring-stone-300" onClick={handleLogout} type="button">
               Logout
             </button>

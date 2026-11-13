@@ -464,6 +464,9 @@ export default function AdminDashboard() {
                 <div>
                   <h2 className="text-xl font-bold">Arcignite support</h2>
                   <p className="text-sm text-stone-600">Arcignite helps with first time setup, item import and cashier training. Visit arcignite.com for more about our services.</p>
+                  <a className="mt-2 inline-block rounded-md bg-teal px-4 py-2 font-bold text-white" href="https://arcignite.com/" rel="noreferrer" target="_blank">
+                    Visit arcignite.com
+                  </a>
                 </div>
               </div>
             </section>
