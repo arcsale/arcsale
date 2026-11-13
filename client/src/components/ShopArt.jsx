@@ -1,3 +1,15 @@
+// Photo for each business type, served from client/public/shop-art.
+// The flat SVG drawing below stays as a fallback if a photo fails to load.
+import { useState } from "react";
+
+const PHOTOS = {
+  bakery: "/shop-art/bakery.jpg",
+  fastfood: "/shop-art/fastfood.jpg",
+  mart: "/shop-art/mart.jpg",
+  pharmacy: "/shop-art/pharmacy.jpg",
+  salon: "/shop-art/salon.jpg",
+};
+
 // Simple flat illustrations for each business type, drawn inline so no
 // external image is needed. All art uses the off-white and teal palette.
 const ART = {
@@ -75,6 +87,17 @@ export function typeLabel(type) {
 }
 
 export default function ShopArt({ type, className }) {
+  const [failed, setFailed] = useState(false);
+  if (!failed) {
+    return (
+      <img
+        alt={typeLabel(type)}
+        className={`${className || ""} object-cover`}
+        onError={() => setFailed(true)}
+        src={PHOTOS[type] || PHOTOS.mart}
+      />
+    );
+  }
   return (
     <svg
       aria-label={typeLabel(type)}
@@ -88,8 +111,23 @@ export default function ShopArt({ type, className }) {
   );
 }
 
-// ArcSale logo mark: teal square with a white A over receipt lines.
+// ArcSale logo: the official brand image at /logo.png, with the old
+// drawn mark kept only as a fallback if the image fails to load.
+// The white background blends into the page with multiply.
 export function ArcSaleLogo({ size = 44 }) {
+  const [failed, setFailed] = useState(false);
+  if (!failed) {
+    return (
+      <img
+        alt="ArcSale"
+        height={size}
+        onError={() => setFailed(true)}
+        src="/logo.png"
+        style={{ mixBlendMode: "multiply" }}
+        width={size}
+      />
+    );
+  }
   return (
     <svg
       aria-label="ArcSale"

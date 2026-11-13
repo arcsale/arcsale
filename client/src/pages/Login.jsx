@@ -49,7 +49,8 @@ export default function Login() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-cream px-4">
       <div className="w-full max-w-md rounded-xl border border-stone-200 bg-white p-8 shadow-sm">
-        <h1 className="text-center text-3xl font-bold text-teal">ArcSale</h1>
+        <img alt="ArcSale logo" className="mx-auto h-16 w-16 object-contain" src="/logo.png" style={{ mixBlendMode: "multiply" }} />
+        <h1 className="mt-2 text-center text-3xl font-bold text-teal">ArcSale</h1>
         <p className="mt-1 text-center text-stone-600">Sell Faster. Manage Smarter.</p>
         <form className="mt-6 space-y-4" onSubmit={handleSubmit}>
           <div>

@@ -582,9 +582,12 @@ export default function AdminDashboard() {
             ) : (
               <div>
                 <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <h2 className="text-2xl font-bold">Register Shop</h2>
-                    <p className="text-sm text-stone-600">The shop gets its own link and its own owner login. The shop starts empty and the owner adds their own products.</p>
+                  <div className="flex items-center gap-3">
+                    <ArcSaleLogo size={36} />
+                    <div>
+                      <h2 className="text-2xl font-bold">Register Shop</h2>
+                      <p className="text-sm text-stone-600">The shop gets its own link and its own owner login. The shop starts empty and the owner adds their own products.</p>
+                    </div>
                   </div>
                   <button className="rounded-md bg-cream px-3 py-1 font-bold text-ink ring-1 ring-stone-300" onClick={() => setRegisterOpen(false)} type="button">
                     Close

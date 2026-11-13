@@ -7,7 +7,7 @@ import KitchenTab from "../components/KitchenTab.jsx";
 import Receipt from "../components/Receipt.jsx";
 import ReportsTab from "../components/ReportsTab.jsx";
 import ReturnsTab from "../components/ReturnsTab.jsx";
-import ShopArt from "../components/ShopArt.jsx";
+import ShopArt, { ArcSaleLogo } from "../components/ShopArt.jsx";
 import { categoriesFor } from "../categories.js";
 
 const QUICK_CASH = [100, 500, 1000, 5000];
@@ -450,6 +450,7 @@ export default function TenantPos() {
             </div>
           </div>
           <div className="flex flex-wrap items-center gap-2">
+            <ArcSaleLogo size={36} />
             <button className="rounded-md bg-white px-4 py-2 font-bold text-ink ring-1 ring-stone-300" onClick={handleLogout} type="button">
               Logout
             </button>

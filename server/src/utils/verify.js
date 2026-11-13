@@ -299,6 +299,32 @@ async function main() {
       "Admin Home and All Shops must never appear on /t/:slug"
     );
 
+    // Shop profile art must be the colorful photos, not the flat SVG
+    // icons. All five photos live in client/public/shop-art and the
+    // ShopArt component renders them with the SVG only as a fallback.
+    const shopArtDir = path.join(__dirname, "..", "..", "..", "client", "public", "shop-art");
+    const shopArtFiles = ["bakery.jpg", "fastfood.jpg", "mart.jpg", "pharmacy.jpg", "salon.jpg"];
+    const shopArtPresent = shopArtFiles.every((file) => {
+      const full = path.join(shopArtDir, file);
+      return fs.existsSync(full) && fs.statSync(full).size > 10000;
+    });
+    const shopArtSource = fs.readFileSync(
+      path.join(__dirname, "..", "..", "..", "client", "src", "components", "ShopArt.jsx"),
+      "utf8"
+    );
+    check(
+      "shop profile photos exist for all five business types",
+      shopArtPresent,
+      "client/public/shop-art must hold bakery, fastfood, mart, pharmacy and salon photos"
+    );
+    check(
+      "ShopArt renders photos with SVG fallback",
+      shopArtSource.includes("/shop-art/") &&
+        shopArtSource.includes("<img") &&
+        shopArtSource.includes("onError"),
+      "photos first, SVG only when a photo fails to load"
+    );
+
     // A new shop starts empty, and the Add Product and Add Service forms
     // offer the categories for the shop business type instead of a free
     // text field, with Other for a custom category.
