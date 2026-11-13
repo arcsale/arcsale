@@ -38,6 +38,29 @@ router.get("/me", requireAuth, async (req, res) => {
   }
 });
 
+// Change only your own display name. The login itself decides who you
+// are, so nobody can rename another account through this route.
+router.patch("/me", requireAuth, async (req, res) => {
+  try {
+    const name = String((req.body && req.body.name) || "").trim();
+    if (!name) {
+      return res.status(400).json({ message: "Name is required" });
+    }
+    if (name.length > 60) {
+      return res.status(400).json({ message: "Name is too long" });
+    }
+    const user = await User.findById(req.user.id);
+    if (!user) {
+      return res.status(404).json({ message: "User not found" });
+    }
+    user.name = name;
+    await user.save();
+    return res.json({ user: user.toSafeObject() });
+  } catch (error) {
+    return res.status(500).json({ message: "Name could not be saved" });
+  }
+});
+
 router.post("/login", async (req, res) => {
   try {
     const { email, password } = req.body || {};

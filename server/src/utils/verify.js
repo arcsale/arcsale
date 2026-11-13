@@ -528,6 +528,25 @@ async function main() {
     });
     check("owner can add a product", newProduct.status === 201 && newProduct.body.product.barcode === "8961000010999");
 
+    // A logged-in user can change only their own display name.
+    const rename = await call("/api/auth/me", {
+      body: JSON.stringify({ name: "ArcSale Admin" }),
+      headers: { Authorization: `Bearer ${adminToken}` },
+      method: "PATCH",
+    });
+    check("admin can change their own display name", rename.status === 200 && rename.body.user.name === "ArcSale Admin");
+    const renameEmpty = await call("/api/auth/me", {
+      body: JSON.stringify({ name: "   " }),
+      headers: { Authorization: `Bearer ${adminToken}` },
+      method: "PATCH",
+    });
+    check("empty display name is rejected", renameEmpty.status === 400);
+    const renameNoLogin = await call("/api/auth/me", {
+      body: JSON.stringify({ name: "Someone Else" }),
+      method: "PATCH",
+    });
+    check("display name change needs a login", renameNoLogin.status === 401);
+
     const duplicateBarcode = await call("/api/products", {
       body: JSON.stringify({ barcode: "8961000010101", category: "Medicine", name: "Copy", price: 10, stock: 1 }),
       headers: { Authorization: `Bearer ${ownerToken}` },
