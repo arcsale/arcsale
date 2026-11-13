@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { api, clearSession, getToken, getUser, saveSession } from "../api.js";
+import { api, clearSession, getUser } from "../api.js";
 import ShopArt, { ArcSaleLogo, typeLabel } from "../components/ShopArt.jsx";
 
 const BUSINESS_TYPES = [
@@ -56,10 +56,6 @@ export default function AdminDashboard() {
   const [selectedTenantId, setSelectedTenantId] = useState("");
   const [branches, setBranches] = useState([]);
   const [branchForm, setBranchForm] = useState({ address: "", city: "", invoicePrefix: "", name: "", phone: "" });
-  const [displayName, setDisplayName] = useState(() => {
-    const current = getUser();
-    return current ? current.name : "";
-  });
   const [form, setForm] = useState({
     address: "",
     businessType: "pharmacy",
@@ -71,24 +67,6 @@ export default function AdminDashboard() {
   });
   const navigate = useNavigate();
   const user = getUser();
-
-  async function handleNameSave(event) {
-    event.preventDefault();
-    setError("");
-    setMessage("");
-    try {
-      const data = await api("/auth/me", {
-        body: JSON.stringify({ name: displayName.trim() }),
-        method: "PATCH",
-      });
-      saveSession(getToken(), data.user);
-      setDisplayName(data.user.name);
-      setMessage("Name saved");
-    } catch (err) {
-      if (await redirectOnAuthError(err)) return;
-      setError(err.message);
-    }
-  }
 
   // A login that expired or a role that may not see this page must never
   // leave the admin dashboard half rendered with zero stats and an
@@ -352,13 +330,8 @@ export default function AdminDashboard() {
       </header>
 
       <div className="mx-auto max-w-6xl px-4 py-6">
-        <p className="text-xl font-bold">Welcome {displayName || "Admin"}</p>
+        <p className="text-xl font-bold">Welcome {user ? user.name : "Admin"}</p>
         <p className="text-stone-600">Manage shops, check shop health and keep every point of sale running.</p>
-        <form className="mt-3 flex flex-wrap items-center gap-2" onSubmit={handleNameSave}>
-          <label className="text-sm font-bold" htmlFor="displayName">Your display name</label>
-          <input className="rounded-md border border-stone-300 bg-white px-3 py-2" id="displayName" maxLength={60} onChange={(event) => setDisplayName(event.target.value)} value={displayName} />
-          <button className="rounded-md bg-teal px-4 py-2 font-bold text-white" type="submit">Save name</button>
-        </form>
         {error ? <p className="mt-4 rounded-md bg-red-50 px-4 py-2 text-sm font-bold text-red-700">{error}</p> : null}
         {message ? <p className="mt-4 rounded-md bg-emerald-50 px-4 py-2 text-sm font-bold text-leaf">{message}</p> : null}
 
