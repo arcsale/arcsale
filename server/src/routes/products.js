@@ -5,7 +5,7 @@ const Product = require("../models/Product");
 
 const router = express.Router();
 
-router.use(requireAuth, enforceTenant, requireRole(["owner", "cashier"]));
+router.use(requireAuth, enforceTenant, requireRole(["owner", "cashier", "superadmin"]));
 
 function tenantFilter(req) {
   return { tenantId: req.tenantId };
@@ -120,7 +120,7 @@ function cleanAddOns(value) {
 }
 
 // Add a product. Owner only. The owner manages items, prices and stock.
-router.post("/", requireRole(["owner"]), async (req, res) => {
+router.post("/", requireRole(["owner", "superadmin"]), async (req, res) => {
   try {
     const { addOns, barcode, batchNo, category, cost, expiryDate, name, price, stock, unit, variants } = req.body || {};
     if (!name || !barcode || price === undefined || price === null) {
@@ -158,7 +158,7 @@ router.post("/", requireRole(["owner"]), async (req, res) => {
 });
 
 // Update a product. Owner only.
-router.put("/:id", requireRole(["owner"]), async (req, res) => {
+router.put("/:id", requireRole(["owner", "superadmin"]), async (req, res) => {
   try {
     const { addOns, barcode, batchNo, category, cost, expiryDate, isActive, name, price, stock, unit, variants } = req.body || {};
     const product = await Product.findOne({ ...tenantFilter(req), _id: req.params.id });
@@ -198,7 +198,7 @@ router.put("/:id", requireRole(["owner"]), async (req, res) => {
 
 // Remove a product from the sale screen. Owner only. The record is kept
 // inactive so past sales still make sense.
-router.delete("/:id", requireRole(["owner"]), async (req, res) => {
+router.delete("/:id", requireRole(["owner", "superadmin"]), async (req, res) => {
   try {
     const product = await Product.findOne({ ...tenantFilter(req), _id: req.params.id });
     if (!product) {

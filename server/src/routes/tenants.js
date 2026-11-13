@@ -207,6 +207,7 @@ router.get("/:slug", async (req, res) => {
     }
     return res.json({
       businessType: tenant.businessType,
+      id: String(tenant._id),
       logo: tenant.logo,
       name: tenant.name,
       slug: tenant.slug,

@@ -6,7 +6,7 @@ const Product = require("../models/Product");
 
 const router = express.Router();
 
-router.use(requireAuth, enforceTenant, requireRole(["owner", "cashier"]));
+router.use(requireAuth, enforceTenant, requireRole(["owner", "cashier", "superadmin"]));
 
 function tenantFilter(req) {
   return { tenantId: req.tenantId };

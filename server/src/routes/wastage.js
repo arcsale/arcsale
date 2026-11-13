@@ -6,7 +6,7 @@ const Wastage = require("../models/Wastage");
 
 const router = express.Router();
 
-router.use(requireAuth, enforceTenant, requireRole(["owner", "cashier"]));
+router.use(requireAuth, enforceTenant, requireRole(["owner", "cashier", "superadmin"]));
 
 function tenantFilter(req) {
   const filter = { tenantId: req.tenantId };
@@ -37,7 +37,7 @@ router.get("/", async (req, res) => {
 
 // Record wastage, for example expired or damaged fresh items. The
 // quantity is taken out of stock at once.
-router.post("/", requireRole(["owner"]), async (req, res) => {
+router.post("/", requireRole(["owner", "superadmin"]), async (req, res) => {
   try {
     const { productId, qty, reason, variantLabel } = req.body || {};
     const count = Number(qty);

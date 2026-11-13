@@ -5,7 +5,7 @@ const Service = require("../models/Service");
 
 const router = express.Router();
 
-router.use(requireAuth, enforceTenant, requireRole(["owner", "cashier"]));
+router.use(requireAuth, enforceTenant, requireRole(["owner", "cashier", "superadmin"]));
 
 function tenantFilter(req) {
   return { tenantId: req.tenantId };
@@ -35,7 +35,7 @@ router.get("/", async (req, res) => {
 });
 
 // Add a service. Owner only. Price and duration in minutes are required.
-router.post("/", requireRole(["owner"]), async (req, res) => {
+router.post("/", requireRole(["owner", "superadmin"]), async (req, res) => {
   try {
     const { category, durationMinutes, name, price } = req.body || {};
     if (!name || price === undefined || price === null || !durationMinutes) {
@@ -58,7 +58,7 @@ router.post("/", requireRole(["owner"]), async (req, res) => {
 });
 
 // Update a service. Owner only.
-router.put("/:id", requireRole(["owner"]), async (req, res) => {
+router.put("/:id", requireRole(["owner", "superadmin"]), async (req, res) => {
   try {
     const service = await Service.findOne({ ...tenantFilter(req), _id: req.params.id });
     if (!service) {

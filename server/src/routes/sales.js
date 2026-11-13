@@ -10,7 +10,7 @@ const { calcTotals, round2 } = require("../utils/money");
 
 const router = express.Router();
 
-router.use(requireAuth, enforceTenant, requireRole(["owner", "cashier"]));
+router.use(requireAuth, enforceTenant, requireRole(["owner", "cashier", "superadmin"]));
 
 function tenantFilter(req) {
   const filter = { tenantId: req.tenantId };
@@ -221,7 +221,7 @@ router.post("/", async (req, res) => {
 
 // Void a sale. Owner only. Stock is restored for every item, less any
 // quantity already returned on that sale.
-router.post("/:id/void", requireRole(["owner"]), async (req, res) => {
+router.post("/:id/void", requireRole(["owner", "superadmin"]), async (req, res) => {
   try {
     const sale = await Sale.findOne({ tenantId: req.tenantId, _id: req.params.id });
     if (!sale) {

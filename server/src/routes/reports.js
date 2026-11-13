@@ -9,7 +9,7 @@ const { round2 } = require("../utils/money");
 
 const router = express.Router();
 
-router.use(requireAuth, enforceTenant, requireRole(["owner", "cashier"]));
+router.use(requireAuth, enforceTenant, requireRole(["owner", "cashier", "superadmin"]));
 
 function tenantFilter(req) {
   const filter = { tenantId: req.tenantId };

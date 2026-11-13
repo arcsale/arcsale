@@ -19,7 +19,10 @@ function signToken(user) {
   );
 }
 
-router.get("/me", requireAuth, require("./../middleware/tenant").enforceTenant, async (req, res) => {
+// No tenant middleware here: the profile loads the shop from the
+// login itself, never from the request, and a super admin has no shop
+// on their login, so scoping this call to a shop would refuse it.
+router.get("/me", requireAuth, async (req, res) => {
   try {
     const user = await User.findById(req.user.id);
     if (!user) {

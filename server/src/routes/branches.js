@@ -154,7 +154,7 @@ router.get("/:id/stock", requireAuth, enforceTenant, requireRole(["superadmin", 
 // Transfer stock between branches, or between the main store and a
 // branch. Every transfer is recorded. The main store is passed as an
 // empty branch id.
-router.post("/transfer", requireAuth, enforceTenant, requireRole(["owner"]), async (req, res) => {
+router.post("/transfer", requireAuth, enforceTenant, requireRole(["owner", "superadmin"]), async (req, res) => {
   try {
     const { fromBranchId, productId, qty, toBranchId, variantLabel } = req.body || {};
     const count = Number(qty);

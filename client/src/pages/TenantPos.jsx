@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { api, clearSession, getToken } from "../api.js";
+import { api, clearSession, getToken, setShopTenantId } from "../api.js";
 import BranchesTab from "../components/BranchesTab.jsx";
 import CategorySelect from "../components/CategorySelect.jsx";
 import KitchenTab from "../components/KitchenTab.jsx";
@@ -57,7 +57,7 @@ export default function TenantPos() {
   const videoRef = useRef(null);
   const streamRef = useRef(null);
   const scanInputRef = useRef(null);
-  const isOwner = me && me.user && me.user.role === "owner";
+  const isOwner = me && me.user && (me.user.role === "owner" || me.user.role === "superadmin");
   const loggedIn = Boolean(getToken());
 
   const loadProducts = useCallback(async () => {
@@ -82,8 +82,14 @@ export default function TenantPos() {
 
   useEffect(() => {
     api(`/tenants/${slug}`)
-      .then((data) => setTenant(data))
-      .catch((err) => setError(err.message));
+      .then((data) => {
+        setTenant(data);
+        setShopTenantId(data.id);
+      })
+      .catch((err) => {
+        setShopTenantId(null);
+        setError(err.message);
+      });
   }, [slug]);
 
   useEffect(() => {
@@ -99,10 +105,17 @@ export default function TenantPos() {
   }, [loggedIn, slug]);
 
   useEffect(() => {
-    if (!me || !me.tenant || me.tenant.slug !== slug) return;
-    api("/tenants/me")
-      .then((data) => setShop(data))
-      .catch((err) => setError(err.message));
+    if (!me) return;
+    const isSuperadmin = me.user && me.user.role === "superadmin";
+    if (!isSuperadmin && (!me.tenant || me.tenant.slug !== slug)) return;
+    // The shop lookup route is for shop staff only. A super admin
+    // works without it, so the shop address and phone simply stay
+    // empty for them.
+    if (!isSuperadmin) {
+      api("/tenants/me")
+        .then((data) => setShop(data))
+        .catch((err) => setError(err.message));
+    }
     loadProducts().catch((err) => setError(err.message));
     loadSales().catch((err) => setError(err.message));
     loadHeld().catch((err) => setError(err.message));

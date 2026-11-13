@@ -6,7 +6,7 @@ const Service = require("../models/Service");
 
 const router = express.Router();
 
-router.use(requireAuth, enforceTenant, requireRole(["owner", "cashier"]));
+router.use(requireAuth, enforceTenant, requireRole(["owner", "cashier", "superadmin"]));
 
 function tenantFilter(req) {
   const filter = { tenantId: req.tenantId };
@@ -114,7 +114,7 @@ router.post("/", async (req, res) => {
 });
 
 // Change a booking status: confirm, complete, cancel or no show.
-router.put("/:id", requireRole(["owner"]), async (req, res) => {
+router.put("/:id", requireRole(["owner", "superadmin"]), async (req, res) => {
   try {
     const booking = await Booking.findOne({ ...tenantFilter(req), _id: req.params.id });
     if (!booking) {

@@ -395,7 +395,10 @@ async function main() {
     );
 
     const otherTenant = list.body.tenants.find((t) => t.slug === "burger-bites");
-    const forged = await call(`/api/auth/me?tenantId=${otherTenant._id}`, {
+    // The profile endpoint loads the shop from the login itself and
+    // ignores a tenant id in the query, so the forged-id check runs
+    // against the product list, where tenant scoping actually applies.
+    const forged = await call(`/api/products?tenantId=${otherTenant._id}`, {
       headers: { Authorization: `Bearer ${ownerToken}` },
     });
     check("forged tenant id in query is rejected", forged.status === 403);
@@ -541,6 +544,53 @@ async function main() {
 
     const noAuthProducts = await call("/api/products");
     check("product list rejects request without login", noAuthProducts.status === 401);
+
+    // A super admin working inside a shop: with the shop id they can
+    // read and change that shop, exactly like its owner. Without a
+    // shop id the request is refused, never run across all shops.
+    const adminProducts = await call(`/api/products?tenantId=${cityTenant._id}`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    check(
+      "super admin lists a shop products with the shop id",
+      adminProducts.status === 200 && adminProducts.body.products.length === 11,
+      `count=${adminProducts.body.products ? adminProducts.body.products.length : 0}`
+    );
+
+    const adminAdd = await call("/api/products", {
+      body: JSON.stringify({
+        barcode: "8961000010666",
+        category: "Care",
+        name: "Admin Added Cream",
+        price: 55,
+        stock: 3,
+        tenantId: cityTenant._id,
+      }),
+      headers: { Authorization: `Bearer ${adminToken}` },
+      method: "POST",
+    });
+    check("super admin can add a product to a shop", adminAdd.status === 201 && adminAdd.body.product.barcode === "8961000010666");
+
+    const adminReturns = await call(`/api/returns?tenantId=${cityTenant._id}`, {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    check(
+      "super admin lists a shop returns with the shop id",
+      adminReturns.status === 200 && Array.isArray(adminReturns.body.returns)
+    );
+
+    const adminNoShop = await call("/api/products", { headers: { Authorization: `Bearer ${adminToken}` } });
+    check("super admin without a shop id is refused", adminNoShop.status === 400);
+
+    const adminBadShop = await call("/api/products?tenantId=not-an-id", {
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    check("super admin with an invalid shop id is refused", adminBadShop.status === 400);
+
+    const burgerForged = await call(`/api/products?tenantId=${cityTenant._id}`, {
+      headers: { Authorization: `Bearer ${burgerToken}` },
+    });
+    check("owner of another shop cannot read this shop products", burgerForged.status === 403);
 
     const lowStock = await call("/api/products/low-stock?threshold=5", {
       headers: { Authorization: `Bearer ${ownerToken}` },
