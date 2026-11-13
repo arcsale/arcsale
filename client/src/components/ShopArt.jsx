@@ -1,14 +1,11 @@
-// Photo for each business type, served from client/public/shop-art.
-// The flat SVG drawing below stays as a fallback if a photo fails to load.
+// Photo for each business type, embedded as data URIs (see
+// client/src/assets/brandImages.js) so no separate image file is needed
+// in the repo. The flat SVG drawing below stays as a fallback if a photo
+// fails to load.
 import { useState } from "react";
+import { ARCSALE_LOGO, SHOP_PHOTOS } from "../assets/brandImages.js";
 
-const PHOTOS = {
-  bakery: "/shop-art/bakery.jpg",
-  fastfood: "/shop-art/fastfood.jpg",
-  mart: "/shop-art/mart.jpg",
-  pharmacy: "/shop-art/pharmacy.jpg",
-  salon: "/shop-art/salon.jpg",
-};
+const PHOTOS = SHOP_PHOTOS;
 
 // Simple flat illustrations for each business type, drawn inline so no
 // external image is needed. All art uses the off-white and teal palette.
@@ -111,8 +108,8 @@ export default function ShopArt({ type, className }) {
   );
 }
 
-// ArcSale logo: the official brand image at /logo.png, with the old
-// drawn mark kept only as a fallback if the image fails to load.
+// ArcSale logo: the official brand image (embedded data URI), with the
+// old drawn mark kept only as a fallback if the image fails to load.
 // The white background blends into the page with multiply.
 export function ArcSaleLogo({ size = 44 }) {
   const [failed, setFailed] = useState(false);
@@ -122,7 +119,7 @@ export function ArcSaleLogo({ size = 44 }) {
         alt="ArcSale"
         height={size}
         onError={() => setFailed(true)}
-        src="/logo.png"
+        src={ARCSALE_LOGO}
         style={{ mixBlendMode: "multiply" }}
         width={size}
       />

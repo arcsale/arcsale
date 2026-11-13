@@ -300,14 +300,19 @@ async function main() {
     );
 
     // Shop profile art must be the colorful photos, not the flat SVG
-    // icons. All five photos live in client/public/shop-art and the
-    // ShopArt component renders them with the SVG only as a fallback.
-    const shopArtDir = path.join(__dirname, "..", "..", "..", "client", "public", "shop-art");
-    const shopArtFiles = ["bakery.jpg", "fastfood.jpg", "mart.jpg", "pharmacy.jpg", "salon.jpg"];
-    const shopArtPresent = shopArtFiles.every((file) => {
-      const full = path.join(shopArtDir, file);
-      return fs.existsSync(full) && fs.statSync(full).size > 10000;
-    });
+    // icons. The photos are embedded as data URIs in
+    // client/src/assets/brandImages.js so the live site needs no separate
+    // image files; the source JPEGs also stay in client/public/shop-art
+    // for the final zip. ShopArt renders them with the SVG only as a
+    // fallback.
+    const brandImagesSource = fs.readFileSync(
+      path.join(__dirname, "..", "..", "..", "client", "src", "assets", "brandImages.js"),
+      "utf8"
+    );
+    const shopArtPresent =
+      ["bakery", "fastfood", "mart", "pharmacy", "salon"].every((type) =>
+        brandImagesSource.includes(`${type}: "data:image/jpeg;base64,`)
+      ) && brandImagesSource.includes('ARCSALE_LOGO = "data:image/png;base64,');
     const shopArtSource = fs.readFileSync(
       path.join(__dirname, "..", "..", "..", "client", "src", "components", "ShopArt.jsx"),
       "utf8"
@@ -319,7 +324,8 @@ async function main() {
     );
     check(
       "ShopArt renders photos with SVG fallback",
-      shopArtSource.includes("/shop-art/") &&
+      shopArtSource.includes("SHOP_PHOTOS") &&
+        shopArtSource.includes("brandImages") &&
         shopArtSource.includes("<img") &&
         shopArtSource.includes("onError"),
       "photos first, SVG only when a photo fails to load"
